@@ -59,7 +59,7 @@ class Streaks { // water drops, sparks, debris, glass
 }
 
 class Jets { // hose streams: one smooth, foaming ribbon each, solid at the nozzle and breaking up into spray
-  constructor(scene, max = 24) {
+  constructor(scene, max = 52) {
     const N = 22, p = [], ix = []; for (let i = 0; i <= N; i++) for (const s of [-1, 1]) p.push(s, i / N, 0); for (let i = 0; i < N; i++) ix.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
     this.g = new THREE.InstancedBufferGeometry(); this.g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3)); this.g.setIndex(ix); this.a = {}; for (const [k, s] of [['iP', 4], ['iV', 4], ['iK', 2]]) { const a = new THREE.InstancedBufferAttribute(new Float32Array(max * s), s); a.setUsage(THREE.DynamicDrawUsage); this.g.setAttribute(k, a); this.a[k] = a; } this.g.instanceCount = 0; this.max = max;
     this.m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { time: { value: 0 }, lit: { value: 1 } },
