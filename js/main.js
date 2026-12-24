@@ -12,7 +12,7 @@ import { Input } from './input.js';
 import { VRTable } from './vr.js';
 import { shareButton } from '../game-accounts/share-button.js';
 
-const $ = id => document.getElementById(id), clamp = (x, a, b) => Math.min(b, Math.max(a, x)); const BUILD = 'Update 19';
+const $ = id => document.getElementById(id), clamp = (x, a, b) => Math.min(b, Math.max(a, x)); const BUILD = 'Update 20';
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // ------------------------------------------------------------------ saves. Keep reading old saves forever: only add fields.
 const SAVE_KEY = 'greater-alarm:save', SAVE_V = 1; const blank = () => ({ v: SAVE_V, best: {}, settings: { vol: .8, cam: 1, diff: 1, q: 'auto', hints: true }, last: 0, made: Date.now() });
@@ -29,7 +29,7 @@ function initGfx() {
   const c = $('view'); R = new THREE.WebGLRenderer({ canvas: c, antialias: true, powerPreference: 'high-performance' }); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; R.toneMapping = THREE.ACESFilmicToneMapping; R.xr.enabled = true; R.info.autoReset = true;
   scene = new THREE.Scene(); scene.fog = new THREE.Fog('#a9c0d0', 90, 260); cam = new THREE.PerspectiveCamera(35, 1, 2, 420); G.rig = new THREE.Group(); G.rig.add(cam); scene.add(G.rig); sun = new THREE.DirectionalLight('#fff', 3); sun.castShadow = true; sun.shadow.bias = -.0005; scene.add(sun, sun.target);
 }
-function quality() { const q = store.d.settings.q, phone = matchMedia('(pointer:coarse)').matches; const lvl = q === 'auto' ? (phone ? 'mid' : 'high') : q; low = lvl !== 'high'; const D = window.devicePixelRatio || 1; dprMax = Math.min(D, lvl === 'low' ? 1 : lvl === 'mid' ? 1.6 : 2); dpr = dprMax; const s = lvl === 'low' ? 1024 : lvl === 'mid' ? 1536 : 2560; if (sun.shadow.mapSize.x !== s) { sun.shadow.mapSize.set(s, s); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } G.lodK = lvl === 'low' ? 2 : lvl === 'mid' ? 1.35 : 1; mat.userData.u.uFine.value = lvl === 'low' ? 0 : 1; if (G.sim) G.sim.lodK = G.lodK; resize(); }
+function quality() { const q = store.d.settings.q, phone = matchMedia('(pointer:coarse)').matches; const lvl = q === 'auto' ? (phone ? 'mid' : 'high') : q; low = lvl !== 'high'; const D = window.devicePixelRatio || 1; dprMax = Math.min(D, lvl === 'low' ? 1 : lvl === 'mid' ? 1.6 : 2); dpr = dprMax; const s = lvl === 'low' ? 1024 : lvl === 'mid' ? 1536 : 2560; if (sun.shadow.mapSize.x !== s) { sun.shadow.mapSize.set(s, s); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } G.lodK = lvl === 'low' ? 2 : lvl === 'mid' ? 1.35 : 1; mat.userData.u.uFine.value = lvl === 'low' ? 0 : lvl === 'mid' ? .8 : 1; if (G.sim) G.sim.lodK = G.lodK; resize(); }
 function resize() { if (R.xr.isPresenting) return; const w = innerWidth, h = innerHeight; R.setPixelRatio(dpr); R.setSize(w, h, false); cam.aspect = w / h; cam.fov = h > w ? 47 : 35; cam.updateProjectionMatrix(); }
 const tick = () => new Promise(r => setTimeout(r, 30));
 async function loadMission(i, demo) {
