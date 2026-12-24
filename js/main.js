@@ -12,7 +12,7 @@ import { Input } from './input.js';
 import { VRTable } from './vr.js';
 import { shareButton } from '../game-accounts/share-button.js';
 
-const $ = id => document.getElementById(id), clamp = (x, a, b) => Math.min(b, Math.max(a, x)); const BUILD = 'Update 40';
+const $ = id => document.getElementById(id), clamp = (x, a, b) => Math.min(b, Math.max(a, x)); const BUILD = 'Update 41';
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // ------------------------------------------------------------------ saves. Keep reading old saves forever: only add fields.
 const SAVE_KEY = 'greater-alarm:save', SAVE_V = 1; const blank = () => ({ v: SAVE_V, best: {}, settings: { vol: .8, cam: 1, diff: 1, q: 'auto', hints: true }, last: 0, made: Date.now() });
@@ -42,8 +42,8 @@ async function loadMission(i, demo) {
 }
 const muteAudio = new Proxy({}, { get: () => () => {} });
 function cutaway(dt) { // a building standing between the camera and what you're looking at sinks into the ground, and comes back when you move on. Never one with a fire or a person in it
-  const T = G.map && G.map.c.tops, U = mat.userData.u; if (!T) return; const off = R.xr.isPresenting || G.demo || G.intro > 0, P = cam.position, f = [G.cam.x, 1.2, G.cam.z]; let n = 0; const id = U.uCutId.value, y = U.uCutY.value; id.set(-9, -9, -9, -9); y.set(0, 0, 0, 0);
-  for (const b of T) { let hit = false; if (!off) { const m = b.k > 0 ? 0 : .9, a = [P.x, P.y, P.z], lo = [b.x0 + m, -1, b.z0 + m], hi = [b.x1 - m, b.h - m, b.z1 - m]; let t0 = 0, t1 = 1; for (let i = 0; i < 3 && t0 <= t1; i++) { const d = f[i] - a[i]; if (Math.abs(d) < 1e-6) { if (a[i] < lo[i] || a[i] > hi[i]) t1 = -1; continue; } const u = (lo[i] - a[i]) / d, v = (hi[i] - a[i]) / d; t0 = Math.max(t0, Math.min(u, v)); t1 = Math.min(t1, Math.max(u, v)); } hit = t0 <= t1 && !(f[0] > b.x0 - .5 && f[0] < b.x1 + .5 && f[2] > b.z0 - .5 && f[2] < b.z1 + .5); if (hit && G.sim) { const q = o => o.x > b.x0 - 1.5 && o.x < b.x1 + 1.5 && o.z > b.z0 - 1.5 && o.z < b.z1 + 1.5; if (G.sim.fires.some(o => (o.I > 0 || o.soot > .1) && q(o)) || G.sim.vic.some(o => (o.st === 'window' || o.st === 'inside' || (o.y || 0) > 2) && q(o))) hit = false; } }
+  const T = G.map && G.map.c.tops, U = mat.userData.u; if (!T) return; const off = R.xr.isPresenting || G.demo || G.intro > 0, P = cam.position, f = [G.cam.x, 1.2, G.cam.z]; U.uEye.value.set(P.x, P.z, f[0], f[2]); U.uEyeH.value = off ? 0 : P.y; let n = 0; const id = U.uCutId.value, y = U.uCutY.value; id.set(-9, -9, -9, -9); y.set(0, 0, 0, 0);
+  for (const b of T) { let hit = false; if (!off) { const m = b.k > 0 ? 0 : .9, a = [P.x, P.y, P.z], lo = [b.x0 + m, -1, b.z0 + m], hi = [b.x1 - m, b.h - m, b.z1 - m]; let t0 = 0, t1 = 1; for (let i = 0; i < 3 && t0 <= t1; i++) { const d = f[i] - a[i]; if (Math.abs(d) < 1e-6) { if (a[i] < lo[i] || a[i] > hi[i]) t1 = -1; continue; } const u = (lo[i] - a[i]) / d, v = (hi[i] - a[i]) / d; t0 = Math.max(t0, Math.min(u, v)); t1 = Math.min(t1, Math.max(u, v)); } hit = t0 <= t1 && !(f[0] > b.x0 - .5 && f[0] < b.x1 + .5 && f[2] > b.z0 - .5 && f[2] < b.z1 + .5); if (hit && G.sim) { const q = o => o.x > b.x0 - 1.5 && o.x < b.x1 + 1.5 && o.z > b.z0 - 1.5 && o.z < b.z1 + 1.5; if (G.sim.fires.some(o => (o.I > 0 || o.soot > .1) && q(o)) || G.sim.vic.some(o => (o.st === 'window' || (o.y || 0) > 2) && q(o))) hit = false; } }
     b.k = clamp(b.k + (hit ? dt : -dt) * 2.6, 0, 1); if (b.k > 0 && n < 4) { const e = b.k * b.k * (3 - 2 * b.k); id.setComponent(n, b.id); y.setComponent(n, e * (b.h + .6)); n++; } }
 }
 function camera(dt) {
