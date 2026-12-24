@@ -12,7 +12,7 @@ import { Input } from './input.js';
 import { VRTable } from './vr.js';
 import { shareButton } from '../game-accounts/share-button.js';
 
-const $ = id => document.getElementById(id), clamp = (x, a, b) => Math.min(b, Math.max(a, x)); const BUILD = 'Update 33';
+const $ = id => document.getElementById(id), clamp = (x, a, b) => Math.min(b, Math.max(a, x)); const BUILD = 'Update 34';
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // ------------------------------------------------------------------ saves. Keep reading old saves forever: only add fields.
 const SAVE_KEY = 'greater-alarm:save', SAVE_V = 1; const blank = () => ({ v: SAVE_V, best: {}, settings: { vol: .8, cam: 1, diff: 1, q: 'auto', hints: true }, last: 0, made: Date.now() });
@@ -101,7 +101,7 @@ const fmt = t => `${t / 60 | 0}:${String(t % 60 | 0).padStart(2, '0')}`; const t
 function hud(dt) {
   const s = G.sim; $('clock').textContent = fmt(s.t); G.hudT = (G.hudT || 0) - dt; if (G.hudT <= 0) { G.hudT = .25; G.dirty = true; } if (G.dirty) { G.dirty = false; drawHud(); } arrows(); hints(dt);
 }
-const DO = { hose: 'Fighting fire', cool: 'Cooling with water', free: 'Cutting someone free', treat: 'Treating a patient', load: 'Loading a patient', carry: 'Carrying a patient', search: 'Searching inside', evac: 'Moving people back', close: 'Closing the road', arrest: 'Chasing a suspect', switch: 'Working on it', lead: 'Leading a horse', move: 'On the move' }; const CATN = { fire: ['firefighter', 'firefighters'], medic: ['medic', 'medics'], police: ['officer', 'officers'] };
+const DO = { hose: 'Fighting fire', cool: 'Cooling with water', free: 'Cutting someone free', treat: 'Treating a patient', load: 'Loading a patient', carry: 'Carrying a patient', assist: 'Helping with a patient', search: 'Searching inside', evac: 'Moving people back', close: 'Closing the road', arrest: 'Chasing a suspect', switch: 'Working on it', lead: 'Leading a horse', move: 'On the move' }; const CATN = { fire: ['firefighter', 'firefighters'], medic: ['medic', 'medics'], police: ['officer', 'officers'] };
 let prevCard = '', prevChips = '', prevObj = '', prevSend = '';
 function drawHud() {
   const s = G.sim; for (const u of [...G.sel]) if (u.unit ? (u.on || u.in && G.sel.size > 1) : u.state === 'away') G.sel.delete(u); const main = s.obj.filter(o => !o.bonus); $('mName').textContent = MISSIONS[G.mi].name; $('mProg').textContent = `${main.filter(o => o.done).length} of ${main.length} done`; const oh = s.obj.map(o => `<li class="${o.done ? 'done' : ''} ${o.bonus ? 'bonus' : ''}">${esc(o.text)}</li>`).join(''); if (oh !== prevObj) $('objList').innerHTML = prevObj = oh;

@@ -174,6 +174,7 @@ const POSE = {
   stretcher: Pz(0, 0, 0, .05, 0, .05, .25, .1, .10, .02, .2, .55, .10, .02, -.2, .55, .02, .05, .06, .4, .02, .05, .06, .4),
   wave: Pz(0, 0, 0, 0, 0, 0, -.12, 0, .15, 2.55, 0, .45, .15, 2.45, 0, .55, .04, .10, .05, 0, .04, .10, .05, 0),
   point: Pz(0, 0, 0, .02, -.2, 0, -.05, 0, 1.35, .12, 0, .10, .05, .12, 0, .3, .04, .07, .05, 0, .02, .07, .05, 0),
+  drip: Pz(0, 0, 0, 0, .05, 0, 0, 0, .35, .25, 0, .35, 2.45, .30, 0, .35, .04, .09, .05, 0, .04, .09, .05, 0),
   stopTraffic: Pz(0, 0, 0, 0, .1, 0, 0, 0, 1.45, .25, 0, .12, .30, 1.35, 0, .15, .04, .09, .05, 0, .04, .09, .05, 0),
   scared: Pz(-.05, .10, 0, .22, 0, .15, .12, 0, .85, .02, .6, 1.95, .85, .02, -.6, 1.95, .20, .05, .30, 0, .15, .05, .25, 0),
   watch: Pz(0, -.02, 0, -.02, .06, 0, -.10, 0, .30, .02, .9, 1.55, .35, .02, -.9, 1.45, .02, .07, .04, 0, .08, .10, .12, 0),
@@ -222,7 +223,7 @@ export class Person {
       const run = Math.min(1, Math.max(0, (sp - 1.9) / 1.6)); this.phase += dt * (sp < 1.9 ? 3.6 + sp * 1.55 : 6.2 + sp * 1.25); const a = this.phase, s = Math.sin(a), amp = Math.min(1, sp / 1.3);
       for (const [b, sg] of [[16, 1], [20, -1]]) { const ph = a + (sg < 0 ? Math.PI : 0), f = Math.sin(ph), kn = Math.max(0, Math.sin(ph + 1.9)); const base = n === 'hose' || n === 'kneel' || n === 'crouchWork' || n === 'nozzleHigh' ? 0 : 1; o[b] = (f * (.46 + run * .34) + run * .22 + .04) * amp; o[b + 2] = (.10 + kn * (.85 + run * .85)) * amp + run * .15; o[b + 3] = (-f * .25 + kn * .2) * amp; o[b + 1] = .035; }
       o[0] = -.018 - run * .03 + Math.abs(Math.cos(a)) * (.022 + run * .03); o[1] += .03 + run * .14; o[2] += Math.cos(a) * .035 - this.turn * .05 * (.4 + run); o[4] += s * (.10 + run * .10); o[3] += run * .06;
-      if (n !== 'carry' && n !== 'hose' && n !== 'cuffed' && n !== 'scared' && n !== 'nozzleHigh') { o[8] = -s * (.42 + run * .45) * amp + .05; o[12] = s * (.42 + run * .45) * amp + .05; o[11] = .30 + run * 1.15 + Math.max(0, -s) * .25; o[15] = .30 + run * 1.15 + Math.max(0, s) * .25; o[9] = o[13] = .09 + run * .05; o[10] = run * .35; o[14] = -run * .35; }
+      if (n !== 'carry' && n !== 'hose' && n !== 'cuffed' && n !== 'scared' && n !== 'nozzleHigh' && n !== 'drip') { o[8] = -s * (.42 + run * .45) * amp + .05; o[12] = s * (.42 + run * .45) * amp + .05; o[11] = .30 + run * 1.15 + Math.max(0, -s) * .25; o[15] = .30 + run * 1.15 + Math.max(0, s) * .25; o[9] = o[13] = .09 + run * .05; o[10] = run * .35; o[14] = -run * .35; }
     } else {
       const b = Math.sin(t * 1.7); o[5] += b * .012; o[3] += Math.sin(t * .6) * .012; o[7] += Math.sin(t * .37 + this.phase) * .22 + Math.sin(t * .91) * .06; o[2] += Math.sin(t * .45) * .012;
       if (n === 'kneel') { o[8] += Math.sin(t * 3.1) * .14; o[12] += Math.sin(t * 3.1 + 1) * .14; o[11] += Math.sin(t * 2.3) * .16; }
