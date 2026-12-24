@@ -1,7 +1,7 @@
 // Shared rendering pieces: the surface material (one material for the whole city), sky light, and mesh helpers.
 import * as THREE from 'three';
 
-export const TILE = { asphalt: [0, 5], lot: [1, 6], sidewalk: [2, 3], concrete: [3, 4], grass: [4, 4.5], brickred: [5, 2], bricktan: [6, 2], stucco: [7, 3], siding: [8, 2.4], shingle: [9, 3], gravel: [10, 3.4], membrane: [11, 7], corrugated: [12, 3], seam: [13, 2.6], planks: [14, 2], clay: [15, 2.6], paint: [16, 2], window: [17, 1], glass: [18, 3], ballast: [19, 2.6], mulch: [20, 2], rust: [21, 3], rollup: [22, 3], door: [23, 1] };
+export const TILE = { asphalt: [0, 5], lot: [1, 6], sidewalk: [2, 3], concrete: [3, 4], rock: [3.25, 4], grass: [4, 4.5], brickred: [5, 2], bricktan: [6, 2], stucco: [7, 3], siding: [8, 2.4], shingle: [9, 3], gravel: [10, 3.4], membrane: [11, 7], corrugated: [12, 3], seam: [13, 2.6], planks: [14, 2], clay: [15, 2.6], paint: [16, 2], window: [17, 1], glass: [18, 3], ballast: [19, 2.6], mulch: [20, 2], rust: [21, 3], rollup: [22, 3], door: [23, 1] };
 
 const imgFrom = src => new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => no(new Error('Could not load a picture')); im.src = src; });
 export async function loadImage(url) { // read the file first, so its pixels stay usable inside any page frame
@@ -42,7 +42,7 @@ float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fra
 float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1.,0.)),f.x),mix(h21(i+vec2(0.,1.)),h21(i+1.),f.x),f.y); }
 void groundDetail(float lay,vec2 p,inout vec3 c,inout vec3 d){ // years of wear, worked out from the place on the map, so nothing repeats
   if(lay<1.5){ float px=length(fwidth(p)); float a=vn(p*.09)*.6+vn(p*.31+7.)*.4; c*=.80+.42*a;
-    vec2 cs=vec2(15.,11.),id=floor(p/cs); float r=h21(id+3.7); if(r<.42){ vec2 q=p-(id+vec2(.3+.4*h21(id+1.3),.3+.4*h21(id+8.1)))*cs; vec2 hs=vec2(.7+2.2*h21(id+2.9),.5+1.1*h21(id+5.5)); vec2 e=abs(q)-hs+.12; float sd=length(max(e,0.))+min(max(e.x,e.y),0.)-.12+(vn(p*3.)-.5)*.05; float in1=1.-smoothstep(-px,px,sd); c=mix(c,c*(r<.24?.60:1.26),in1*.85); float rim=1.-smoothstep(.03,.05+px,abs(sd)); c*=1.-.5*rim; d.b=mix(d.b,.62,rim*.7); }
+    vec2 cs=vec2(15.,11.),id=floor(p/cs); float r=h21(id+3.7); if(r<.42){ vec2 q=p-(id+vec2(.3+.4*h21(id+1.3),.3+.4*h21(id+8.1)))*cs; vec2 hs=vec2(.7+2.2*h21(id+2.9),.5+1.1*h21(id+5.5)); vec2 e=abs(q)-hs+.12; float sd=length(max(e,0.))+min(max(e.x,e.y),0.)-.12+(vn(p*3.)-.5)*.05; float in1=1.-smoothstep(-px,px,sd); c=mix(c,c*(r<.26?.58:1.30),in1*.9); float rim=1.-smoothstep(.03,.05+px,abs(sd)); c*=1.-.34*rim; d.b=mix(d.b,.62,rim*.7); }
     vec2 w=p+vec2(vn(p*.35),vn(p*.35+19.))*3.2; float l=abs(vn(w*.085+3.)-.5)/.085; float seal=(1.-smoothstep(.05,.09+px,l*.9))*smoothstep(.45,.62,vn(p*.06+31.)); c*=1.-.58*seal; d.b=mix(d.b,.45,seal*.8);
     vec2 oi=floor(p/3.1); float o=h21(oi+61.); if(o<.30){ vec2 q=p-(oi+.25+.5*vec2(h21(oi+.7),h21(oi+9.2)))*3.1; float rr=.10+.42*h21(oi+4.4); float k=1.-smoothstep(rr*.35,rr,length(q)+(vn(p*5.)-.5)*.22); c*=1.-.45*k; d.b=mix(d.b,.5,k*.6); } }
   else if(lay<2.5){ vec2 id=floor(vS*2.); c*=.86+.22*h21(id+.5); c*=mix(vec3(1.),vec3(1.05,1.,.93),h21(id+7.)); c*=.88+.2*vn(p*.23); vec2 g=floor(p/.9); float o=h21(g+17.); if(o<.22){ float k=1.-smoothstep(.02,.055,length(p-(g+.2+.6*vec2(h21(g+1.),h21(g+2.)))*.9)); c*=1.-.45*k; } }
@@ -51,6 +51,7 @@ void groundDetail(float lay,vec2 p,inout vec3 c,inout vec3 d){ // years of wear,
       .replace('#include <map_fragment>', `
 float lay=floor(vL+.5); vec4 sC=texture(uSurf,vec3(vS,lay)); sD=texture(uDetail,vec3(vS,lay)).xyz; float up=smoothstep(.55,.9,normalize(vWN).y); puddle=0.;
 vec3 big=texture(uSurf,vec3(vW.xz*.021+vW.y*.013,3.)).rgb; sC.rgb*=mix(1.,big.g/.27,.35*(lay<16.?1.:0.));
+if(vL-lay>.2){ vec2 a=vec2(vW.x+vW.z*.62,vW.y+vW.z*.21); float s1=vn(vec2(a.x*.22+vn(a*.5)*1.2,a.y*1.5)),s2=vn(a*vec2(.9,2.6)+11.),s3=vn(a*6.3); float cr=abs(vn(a*vec2(.75,.55)+27.)-.5)*2.; sC.rgb*=(.58+.55*s1)*(.74+.52*s2)*(.86+.28*s3)*mix(.48,1.,smoothstep(.0,.10,cr)); sC.rgb*=mix(vec3(1.06,1.,.92),vec3(.92,.98,1.05),s1); float e=.09; vec2 g=vec2(vn((a+vec2(e,0.))*vec2(.9,2.6)+11.)-s2,vn((a+vec2(0.,e))*vec2(.9,2.6)+11.)-s2)*2.2+vec2(vn((a+vec2(.03,0.))*6.3)-s3,vn((a+vec2(0.,.03))*6.3)-s3)*1.3; sD.xy=clamp(sD.xy-g*.5,.08,.92); float moss=up*smoothstep(.42,.72,vn(vW.xz*.7+3.)); sC.rgb=mix(sC.rgb,vec3(.085,.11,.035)*(.7+.6*s3),moss*.45); }
 if(uFine>.5&&up>.5&&(lay<4.5||lay==10.||lay==20.)) groundDetail(lay,vW.xz,sC.rgb,sD);
 diffuseColor.rgb*=sC.rgb;
 if(up>.01&&vW.y<1.2){ vec3 mc=texture(uMacro,(vW.xz-uMX.xy)*uMX.zw).rgb; diffuseColor.rgb*=mix(vec3(1.),mc,up); }
