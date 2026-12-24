@@ -12,7 +12,7 @@ import { Input } from './input.js';
 import { VRTable } from './vr.js';
 import { shareButton } from '../game-accounts/share-button.js';
 
-const $ = id => document.getElementById(id), clamp = (x, a, b) => Math.min(b, Math.max(a, x)); const BUILD = 'Update 23';
+const $ = id => document.getElementById(id), clamp = (x, a, b) => Math.min(b, Math.max(a, x)); const BUILD = 'Update 24';
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // ------------------------------------------------------------------ saves. Keep reading old saves forever: only add fields.
 const SAVE_KEY = 'greater-alarm:save', SAVE_V = 1; const blank = () => ({ v: SAVE_V, best: {}, settings: { vol: .8, cam: 1, diff: 1, q: 'auto', hints: true }, last: 0, made: Date.now() });
