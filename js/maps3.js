@@ -27,7 +27,7 @@ export const MAPS3 = {
   },
   // -------------------------------------------------------------- Kestrel Head: cliffs in a gale
   head(scene, mat, A) {
-    const [c, B] = mk(scene, mat, A, -92, -60, 92, 46, 223), P = {}; c.leafTint = [.92, .96, .72]; c.seaY = -17; c.plane('grass', 0, -88, 420, 170, 0, '#c3c795'); c.sea(0, 108, 420, 196, -17, false, '#23474c'); const K = P.K = c.cliff(-200, 200, 5, -17.4, { zB: 11, top: '#c3c795' }); for (let i = 0; i < 46; i++) { const x = -92 + i * 4; c.solid(x + 2, K.E(x + 2) + 21, 4.2, 40); } c.waters = [[-93, 14, 93, 47]];
+    const [c, B] = mk(scene, mat, A, -92, -60, 92, 46, 223), P = {}; c.leafTint = [.92, .96, .72]; c.seaY = -17; c.plane('grass', 0, -88, 420, 170, 0, '#c3c795'); c.sea(0, 108, 420, 196, -17, false, '#1f3b41'); const K = P.K = c.cliff(-200, 200, 5, -17.4, { zB: 11, top: '#c3c795' }); for (let i = 0; i < 46; i++) { const x = -92 + i * 4; c.solid(x + 2, K.E(x + 2) + 21, 4.2, 40); } c.waters = [[-93, 14, 93, 47]];
     c.rocks(-120, 17, 120, 25, 70, -17, 2.0); c.rocks(-90, 25, 90, 34, 18, -17.3, 2.4); P.ledge = (x, y, w = 1.7) => { const z = K.at(x, y); for (let i = 0; i < 6; i++) c.rock(x + (i - 2.5) * w * .42, y - .85, z + .1 + (i % 2) * .5, .95 + c.R() * .3, '#b7a48b'); return [x, y, z + .55]; };
     P.L = [P.ledge(-14, -7.4), P.ledge(-6, -12.2), P.ledge(12, -5.8), P.ledge(45, -9.4), P.ledge(58, -4.6)]; P.R = [[24, -15.2, 23.4], [27.4, -15.4, 24.2]]; for (const [x, y, z] of P.R) { c.rock(x, y - 1.5, z, 2.3, '#7f776c'); }
     // coast road, lookout, lighthouse
