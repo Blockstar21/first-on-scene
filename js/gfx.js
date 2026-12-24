@@ -30,11 +30,11 @@ export async function loadAssets(progress = () => {}) {
 export function surfaceMaterial(A) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0, roughness: 1 });
   const blank = canvas(4); const bx = blank.getContext('2d'); bx.fillStyle = '#fff'; bx.fillRect(0, 0, 4, 4);
-  const U = m.userData.u = { uSurf: { value: A.surf }, uDetail: { value: A.detail }, uMacro: { value: canvasTex(blank) }, uMX: { value: new THREE.Vector4(0, 0, 1 / 100, 1 / 100) }, uWet: { value: 0 }, uTime: { value: 0 }, uLit: { value: 0 }, uSnow: { value: 0 }, uFine: { value: 1 } };
+  const U = m.userData.u = { uCutId: { value: new THREE.Vector4(-9, -9, -9, -9) }, uCutY: { value: new THREE.Vector4() }, uSurf: { value: A.surf }, uDetail: { value: A.detail }, uMacro: { value: canvasTex(blank) }, uMX: { value: new THREE.Vector4(0, 0, 1 / 100, 1 / 100) }, uWet: { value: 0 }, uTime: { value: 0 }, uLit: { value: 0 }, uSnow: { value: 0 }, uFine: { value: 1 } };
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float layer; attribute float emis; attribute vec2 suv; varying vec2 vS; varying float vL; varying float vE; varying vec3 vW; varying vec3 vWN;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvS=suv; vL=layer; vE=emis; vW=(modelMatrix*vec4(transformed,1.)).xyz; vWN=mat3(modelMatrix)*normal;');
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float layer; attribute float emis; attribute float bid; uniform vec4 uCutId; uniform vec4 uCutY; attribute vec2 suv; varying vec2 vS; varying float vL; varying float vE; varying vec3 vW; varying vec3 vWN;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvS=suv; vL=layer; vE=emis; vW=(modelMatrix*vec4(transformed,1.)).xyz; vWN=mat3(modelMatrix)*normal; if(bid>.5) transformed.y-=dot(step(abs(uCutId-bid),vec4(.5)),uCutY);');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
 precision highp sampler2DArray; uniform sampler2DArray uSurf; uniform sampler2DArray uDetail; uniform sampler2D uMacro; uniform vec4 uMX; uniform float uWet; uniform float uTime; uniform float uLit; uniform float uSnow; uniform float uFine;
 varying vec2 vS; varying float vL; varying float vE; varying vec3 vW; varying vec3 vWN; vec3 sD; float puddle;
@@ -114,11 +114,11 @@ export class Batch {
     // o: {t:'brickred', c:'#fff', e:emissive, uv:'box'|'keep', s:tile scale}
     const [layer, tile] = TILE[o.t || 'paint'], ts = 1 / ((o.s || 1) * tile), c = o.c ? (Array.isArray(o.c) ? o.c : rgb(o.c)) : [1, 1, 1], e = o.e || 0;
     if (!g.boundingSphere) g.computeBoundingSphere(); _v.copy(g.boundingSphere.center).applyMatrix4(m);
-    const key = Math.floor(_v.x / this.cell) + '|' + Math.floor(_v.z / this.cell) + (o.noshadow ? '|n' : ''); let k = this.chunks.get(key); if (!k) this.chunks.set(key, k = { p: [], n: [], c: [], s: [], l: [], e: [], i: [], v: 0 });
+    const key = Math.floor(_v.x / this.cell) + '|' + Math.floor(_v.z / this.cell) + (o.noshadow ? '|n' : ''); let k = this.chunks.get(key); if (!k) this.chunks.set(key, k = { p: [], n: [], c: [], s: [], l: [], e: [], b: [], i: [], v: 0 }); const bd = this.bid || 0, bx = bd ? this.box : null;
     const P = g.attributes.position, N = g.attributes.normal, T = g.attributes.uv; _nm.getNormalMatrix(m); const flip = m.determinant() < 0;
     for (let i = 0; i < P.count; i++) {
       const lx = P.getX(i), ly = P.getY(i), lz = P.getZ(i), nx = N.getX(i), ny = N.getY(i), nz = N.getZ(i);
-      _v.set(lx, ly, lz).applyMatrix4(m); _n.set(nx, ny, nz).applyMatrix3(_nm).normalize(); k.p.push(_v.x, _v.y, _v.z); k.n.push(_n.x, _n.y, _n.z); k.c.push(c[0], c[1], c[2]); k.l.push(layer + (o.room ? .1 : 0)); k.e.push(e);
+      _v.set(lx, ly, lz).applyMatrix4(m); _n.set(nx, ny, nz).applyMatrix3(_nm).normalize(); k.p.push(_v.x, _v.y, _v.z); k.n.push(_n.x, _n.y, _n.z); k.c.push(c[0], c[1], c[2]); k.l.push(layer + (o.room ? .1 : 0)); k.e.push(e); k.b.push(bd); if (bx) { if (_v.x < bx[0]) bx[0] = _v.x; if (_v.x > bx[1]) bx[1] = _v.x; if (_v.y > bx[2]) bx[2] = _v.y; if (_v.z < bx[3]) bx[3] = _v.z; if (_v.z > bx[4]) bx[4] = _v.z; }
       if (o.uv === 'keep') k.s.push(T.getX(i) * (o.us || 1), T.getY(i) * (o.vs || 1));
       else if (o.uv === 'world') { k.s.push(_v.x * ts, -_v.z * ts); }
       else { const ax = Math.abs(nx), ay = Math.abs(ny), az = Math.abs(nz); if (ay > ax && ay > az) k.s.push(lx * ts, -lz * ts); else if (ax > az) k.s.push(-Math.sign(nx) * lz * ts, ly * ts); else k.s.push(Math.sign(nz) * lx * ts, ly * ts); }
@@ -130,7 +130,7 @@ export class Batch {
     const G = new THREE.Group(); this.tris = 0;
     for (const [key, k] of this.chunks) {
       const g = new THREE.BufferGeometry(); const f = (n, a, s) => g.setAttribute(n, new THREE.BufferAttribute(new Float32Array(a), s)); f('position', k.p, 3); f('normal', k.n, 3); f('suv', k.s, 2);
-      g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(k.c), 3)); f('layer', k.l, 1); f('emis', k.e, 1); g.setIndex(k.v > 65535 ? new THREE.BufferAttribute(new Uint32Array(k.i), 1) : new THREE.BufferAttribute(new Uint16Array(k.i), 1));
+      g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(k.c), 3)); f('layer', k.l, 1); f('emis', k.e, 1); if (k.b.some(q => q)) f('bid', k.b, 1); g.setIndex(k.v > 65535 ? new THREE.BufferAttribute(new Uint32Array(k.i), 1) : new THREE.BufferAttribute(new Uint16Array(k.i), 1));
       const m = new THREE.Mesh(g, material); m.receiveShadow = true; m.castShadow = !key.endsWith('|n'); m.matrixAutoUpdate = false; G.add(m); this.tris += k.i.length / 3;
     }
     this.chunks.clear(); return G;
