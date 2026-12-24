@@ -40,6 +40,12 @@ precision highp sampler2DArray; uniform sampler2DArray uSurf; uniform sampler2DA
 varying vec2 vS; varying float vL; varying float vE; varying vec3 vW; varying vec3 vWN; vec3 sD; float puddle;
 float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
 float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1.,0.)),f.x),mix(h21(i+vec2(0.,1.)),h21(i+1.),f.x),f.y); }
+void wallDetail(float lay,vec3 P,vec3 N,inout vec3 c,inout vec3 d){ // weather on walls: dirt splashed up from the pavement, rain runs, sun fade, odd bricks, patched plaster
+  float u=P.x*N.z-P.z*N.x+(P.x*N.x+P.z*N.z)*.37,y=P.y; vec2 q=vec2(u,y); float big=vn(q*.19+4.)*.6+vn(q*.53+17.)*.4; float run=vn(vec2(u*3.1,y*.16+vn(q*.4)*.8))*.62+vn(vec2(u*9.7,y*.33))*.38;
+  float mas=lay==5.||lay==6.?1.:0.,pl=lay==7.?1.:0.;
+  if(mas>.5){ float row=floor(vS.y*24.); vec2 id=vec2(floor(vS.x*8.+mod(row,2.)*.5),row); float r=h21(id+.5),fd=1.-smoothstep(.18,.55,fwidth(vS.x*8.)); c*=mix(1.,.72+.50*r,fd); c=mix(c,c*vec3(.52,.50,.55),fd*step(.93,h21(id+31.))); float salt=smoothstep(.60,.80,vn(q*.42+51.))*smoothstep(.35,.7,vn(q*2.7)); c=mix(c,vec3(dot(c,vec3(.4)))+.10,salt*.34); }
+  if(pl>.5){ c*=.90+.18*vn(q*2.1); float px=fwidth(u)+fwidth(y); float cr=abs(vn(q*vec2(.55,.42)+vn(q*1.7)*.35+9.)-.5)/.5; float line=(1.-smoothstep(.012,.022+px*.5,cr))*smoothstep(.50,.66,vn(q*.21+77.))*(1.-smoothstep(.02,.10,px)); c*=1.-.55*line; vec2 pc=vec2(6.3,4.1),id=floor(q/pc); float h=h21(id+5.); if(h<.24){ vec2 e=abs(q-(id+.3+.4*vec2(h21(id+1.),h21(id+2.)))*pc)-vec2(.5+.9*h21(id+3.),.35+.6*h21(id+4.)); float sd=length(max(e,0.))+min(max(e.x,e.y),0.)-.18+(vn(q*2.4)-.5)*.32; float in1=1.-smoothstep(-.03,.03+px,sd); c=mix(c,c*(h<.13?1.10:.86),in1); d.b=mix(d.b,.98,in1*.5); } }
+  c*=mix(1.,.76+.36*big,.85); c=mix(c,c*vec3(.60,.57,.52),smoothstep(.52,.80,run)*.62); float sp=1.-smoothstep(.0,.55+.85*vn(vec2(u*1.3,2.)),y); c=mix(c,c*vec3(.50,.47,.42),sp*(.55+.45*vn(q*4.))*.85*step(-.3,y)); d.b=mix(d.b,min(1.,d.b+.12),sp); }
 void groundDetail(float lay,vec2 p,inout vec3 c,inout vec3 d){ // years of wear, worked out from the place on the map, so nothing repeats
   if(lay<1.5){ float px=length(fwidth(p)); float a=vn(p*.09)*.6+vn(p*.31+7.)*.4; c*=.80+.42*a;
     vec2 cs=vec2(15.,11.),id=floor(p/cs); float r=h21(id+3.7); if(r<.42){ vec2 q=p-(id+vec2(.3+.4*h21(id+1.3),.3+.4*h21(id+8.1)))*cs; vec2 hs=vec2(.7+2.2*h21(id+2.9),.5+1.1*h21(id+5.5)); vec2 e=abs(q)-hs+.12; float sd=length(max(e,0.))+min(max(e.x,e.y),0.)-.12+(vn(p*3.)-.5)*.05; float in1=1.-smoothstep(-px,px,sd); c=mix(c,c*(r<.26?.58:1.30),in1*.9); float rim=1.-smoothstep(.03,.05+px,abs(sd)); c*=1.-.34*rim; d.b=mix(d.b,.62,rim*.7); }
@@ -52,6 +58,7 @@ void groundDetail(float lay,vec2 p,inout vec3 c,inout vec3 d){ // years of wear,
 float lay=floor(vL+.5); vec4 sC=texture(uSurf,vec3(vS,lay)); sD=texture(uDetail,vec3(vS,lay)).xyz; float up=smoothstep(.55,.9,normalize(vWN).y); puddle=0.;
 vec3 big=texture(uSurf,vec3(vW.xz*.021+vW.y*.013,3.)).rgb; sC.rgb*=mix(1.,big.g/.27,.35*(lay<16.?1.:0.));
 if(vL-lay>.2){ vec2 a=vec2(vW.x+vW.z*.62,vW.y+vW.z*.21); float s1=vn(vec2(a.x*.22+vn(a*.5)*1.2,a.y*1.5)),s2=vn(a*vec2(.9,2.6)+11.),s3=vn(a*6.3); float cr=abs(vn(a*vec2(.75,.55)+27.)-.5)*2.; sC.rgb*=(.58+.55*s1)*(.74+.52*s2)*(.86+.28*s3)*mix(.48,1.,smoothstep(.0,.10,cr)); sC.rgb*=mix(vec3(1.06,1.,.92),vec3(.92,.98,1.05),s1); float e=.09; vec2 g=vec2(vn((a+vec2(e,0.))*vec2(.9,2.6)+11.)-s2,vn((a+vec2(0.,e))*vec2(.9,2.6)+11.)-s2)*2.2+vec2(vn((a+vec2(.03,0.))*6.3)-s3,vn((a+vec2(0.,.03))*6.3)-s3)*1.3; sD.xy=clamp(sD.xy-g*.5,.08,.92); float moss=up*smoothstep(.42,.72,vn(vW.xz*.7+3.)); sC.rgb=mix(sC.rgb,vec3(.085,.11,.035)*(.7+.6*s3),moss*.45); }
+if(uFine>.5&&abs(normalize(vWN).y)<.35&&vL-lay<.15&&(lay==3.||(lay>4.5&&lay<8.5)||lay==14.)) wallDetail(lay,vW,normalize(vec3(vWN.x,0.,vWN.z)),sC.rgb,sD);
 if(uFine>.5&&up>.5&&(lay<4.5||lay==10.||lay==20.)) groundDetail(lay,vW.xz,sC.rgb,sD);
 diffuseColor.rgb*=sC.rgb;
 if(up>.01&&vW.y<1.2){ vec3 mc=texture(uMacro,(vW.xz-uMX.xy)*uMX.zw).rgb; diffuseColor.rgb*=mix(vec3(1.),mc,up); }
