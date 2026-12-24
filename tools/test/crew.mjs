@@ -1,0 +1,13 @@
+export default async t => { const g = t.g.G; let bad = 0; const say = (n, ok, x = '') => { if (!ok) bad++; console.log(ok ? 'PASS' : 'FAIL', n, x); };
+  await t.start('causeway'); let s = g.sim; for (const [k, m] of Object.entries({ ...s.pool })) for (let i = 0; i < m; i++) s.dispatch(k, null, 1);
+  const run = (n, f) => { for (let i = 0; i < n; i++) { t.sim(.25); if (f && f()) return true; } return false; };
+  run(200, () => s.units.filter(u => u.cat === 'fire' && !u.on).length >= 2 && s.units.some(u => u.cat === 'medic' && !u.on));
+  const v = s.vic.find(v => v.st === 'down'), f = s.units.find(u => u.cat === 'fire' && !u.on), tg = { kind: 'victim', ref: v, x: v.x, z: v.z };
+  s.order([f], tg); const c = run(200, () => f.carry); say('firefighter picks the person up', c && f.carry === v);
+  const to = [f.x + 7, f.z]; s.order([f], null, { x: to[0], z: to[1] }); say('move order keeps hold of them', f.carry === v); run(120, () => !f.carry); say('put down where they were sent', Math.hypot(v.x - to[0], v.z - to[1]) < 2.5, Math.hypot(v.x - to[0], v.z - to[1]).toFixed(1));
+  const m = s.units.find(u => u.cat === 'medic' && !u.on); s.order([m], tg); const p = run(600, () => m.push); say('medic gets them on a stretcher', p);
+  const cr = s.units.find(u => u.cat === 'fire' && u !== f && !u.on); void cr; const w = s.vic.find(q => q !== v && q.st === 'down') || s.vic.find(q => q !== v); if (w.st !== 'down') { w.st = 'down'; w.stable = false; } s.order([m], { kind: 'victim', ref: w, x: w.x, z: w.z }); say('second order waits', m.push === v && !!m.then); run(300, () => !m.push); say('first one loaded', v.st === 'loaded' || v.st === 'gone', v.st); run(12); say('then goes to the second', m.task && m.task.ref === w || w.by && w.by !== m, [m.task && m.task.type, w.st, w.by && w.by.name, m.name].join(' '));
+  s.stop(m); say('Stop clears it', !m.then && !m.task);
+  const b = s.bombs[0] || { x: s.crowds[0].ppl[0].x + 9, y: 1, z: s.crowds[0].ppl[0].z, R: 9, k: 1, name: 'Test' }; s.boom(b); run(2); say('people duck and run', s.crowds.some(g => g.ppl.some(c => c.sc > 0 || c.bolt)), s.crowds.flatMap(g => g.ppl).filter(c => c.bolt).length + ' running'); run(40); say('and settle again', s.crowds.every(g => g.ppl.every(c => !c.bolt)));
+  console.log(bad ? 'BAD' : 'ALL PASS');
+};
