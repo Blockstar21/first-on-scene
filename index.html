@@ -69,14 +69,14 @@
     <img class="logo" src="icons/logo.webp" width="760" height="760" alt="First on Scene">
     <div class="menuSide"><p class="lead">Every siren in Calder Bay answers to you. Send the crews, then tell them what to do.</p>
     <button class="btn main" id="btnPlay">Take command</button>
-    <div class="row2"><button class="btn" id="btnMissions">Missions</button><button class="btn" id="btnHow">How to play</button><button class="btn" id="btnSettings">Settings</button><button class="btn" id="btnVR" hidden>Play in VR</button></div>
+    <div class="row2"><button class="btn" id="btnMissions">Missions</button><button class="btn" id="btnHow">How to play</button><button class="btn" id="btnSettings">Settings</button><span id="shareMenu"></span><button class="btn" id="btnVR" hidden>Play in VR</button></div>
     <div id="acct"></div><p class="small" id="saveNote">Progress saves on this device.</p><p class="small" id="ver"></p></div>
   </div>
 </div>
 
 <div id="missions" class="screen solid"><header id="mHead"><h2>Missions</h2><p id="mTotal"></p><button class="btn" data-back>Back</button></header><div id="mScroll"><div id="mList"></div></div></div>
 <div id="brief" class="screen side"><div class="panel"><p class="small" id="bWhen"></p><h2 id="bName"></h2><p class="sub" id="bSub"></p><ul id="bList" class="notes"></ul><div class="row2"><button class="btn main" id="btnGo">Start</button><button class="btn" data-back>Back</button></div></div></div>
-<div id="pause" class="screen"><div class="panel slim"><h2>Paused</h2><button class="btn main" id="btnResume">Resume</button><button class="btn" id="btnPHow">How to play</button><button class="btn" id="btnPSet">Settings</button><button class="btn" id="btnRestart">Restart mission</button><button class="btn" id="btnQuit">Quit to menu</button></div></div>
+<div id="pause" class="screen"><div class="panel slim"><h2>Paused</h2><button class="btn main" id="btnResume">Resume</button><button class="btn" id="btnPHow">How to play</button><button class="btn" id="btnPSet">Settings</button><span id="sharePause"></span><button class="btn" id="btnRestart">Restart mission</button><button class="btn" id="btnQuit">Quit to menu</button></div></div>
 <div id="debrief" class="screen"><div class="panel"><p class="small" id="dName"></p><h2 id="dTitle"></h2><div id="dStars" aria-label="Rating"></div><p class="sub" id="dWhy"></p><dl id="dStats"></dl><div class="row2"><button class="btn main" id="btnNext">Next mission</button><button class="btn" id="btnRetry">Play again</button><button class="btn" id="btnMenu">Menu</button></div></div></div>
 <div id="settings" class="screen solid"><div class="panel"><h2>Settings</h2>
   <label class="set">Volume<input type="range" id="sVol" min="0" max="1" step="0.05"></label>
