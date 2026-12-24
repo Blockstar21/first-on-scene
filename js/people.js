@@ -147,6 +147,8 @@ const POSE = {
   phone: Pz(0, 0, 0, .02, 0, 0, -.06, .1, .75, .06, .2, 1.45, .05, .10, 0, .25, .02, .05, .04, 0, .08, .07, .12, 0),
   cuffed: Pz(0, .02, 0, .14, 0, .05, .25, 0, -.55, .02, -.8, .55, -.55, .02, .8, .55, .02, .05, .04, 0, .02, .05, .04, 0),
   hurt: Pz(-.03, .12, .04, .20, 0, .12, .20, .1, .55, .02, .9, 1.25, .10, .12, 0, .2, .05, .06, .10, 0, .15, .06, .25, 0),
+  hips: Pz(0, 0, .03, -.02, .08, -.02, -.02, 0, -.42, .62, -.95, 1.55, -.42, .62, -.95, 1.55, .02, .10, .05, 0, .06, .13, .10, 0),
+  radio: Pz(0, 0, -.02, .02, .12, 0, .06, -.18, .05, .12, 0, .28, .62, .20, -.55, 2.15, .02, .07, .04, 0, .06, .10, .10, 0),
   drive: Pz(0, 0, 0, 0, 0, 0, 0, 0, .8, .05, .2, .9, .8, .05, -.2, .9, 1.5, .1, 1.4, 0, 1.5, .1, 1.4, 0),
 };
 const ORD = {}; BONES.forEach((b, i) => ORD[b[0]] = i);
@@ -156,16 +158,25 @@ const _q = new THREE.Quaternion(), _e = new THREE.Euler(), A0 = 34 * Math.PI / 1
 const REST = BONES.map(b => { const p = b[1] < 0 ? [0, 0, 0] : BONES[b[1]][2]; return new THREE.Vector3(b[2][0] - p[0], b[2][1] - p[1], b[2][2] - p[2]); });
 const INV = BONES.map(b => new THREE.Matrix4().makeTranslation(-b[2][0], -b[2][1], -b[2][2]));
 
+const RET = { value: 0 };
+function cloth(m, crew) { // creases that catch the light, and reflective stripes that flare when lamps are on them
+  m.userData.cloth = 1; m.onBeforeCompile = s => { s.uniforms.uRet = crew ? RET : { value: 0 }; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRp=position;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vRp; uniform float uRet; float hh(vec3 p){ p=fract(p*vec3(.1031,.1030,.0973)); p+=dot(p,p.yxz+33.33); return fract((p.x+p.y)*p.z); } float n3(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(mix(hh(i),hh(i+vec3(1,0,0)),f.x),mix(hh(i+vec3(0,1,0)),hh(i+vec3(1,1,0)),f.x),f.y),mix(mix(hh(i+vec3(0,0,1)),hh(i+vec3(1,0,1)),f.x),mix(hh(i+vec3(0,1,1)),hh(i+vec3(1,1,1)),f.x),f.y),f.z); }`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+if(vRp.y<1.50){ vec3 K=vec3(17.,11.,17.),q=vRp*K; float e=.12,h=n3(q); vec3 G=vec3(n3(q+vec3(e,0.,0.))-h,n3(q+vec3(0.,e,0.))-h,n3(q+vec3(0.,0.,e))-h)/e*K*.024; vec3 dx=dFdx(vRp),dy=dFdy(vRp); float px=length(dx)+length(dy); G*=smoothstep(.060,.012,px); vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition); vec3 r1=cross(sy,normal),r2=cross(normal,sx); float d=dot(sx,r1); vec3 g=sign(d)*(dot(G,dx)*r1+dot(G,dy)*r2); normal=normalize(abs(d)*normal-g); }`)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{ float k=smoothstep(.40,.56,diffuseColor.g)*step(vRp.y,1.50)*step(diffuseColor.r,diffuseColor.g*1.12); totalEmissiveRadiance+=diffuseColor.rgb*k*uRet; }'); };
+}
 const KIND = { fire: 'fire', medic: 'medic', medicF: 'medicF', police: 'police' };
 export class Person {
   constructor(kind, variant = 0, scale = 1) {
     this.kind = kind; const model = KIND[kind] || kind; this.geo = geo(model);
     const map = kind === 'fire' ? fireTex(variant % 3) : kind === 'medic' ? medicTex(variant % 2, false) : kind === 'medicF' ? medicTex(variant % 2, true) : kind === 'police' ? policeTex(variant % 3) : civTex(model, variant % 4);
-    const mk = 'm' + map.uuid; this.mat = texCache[mk] || (texCache[mk] = new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: .82, metalness: 0, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: Person.glow, envMapIntensity: .8 })); Person.mats.add(this.mat);
+    const mk = 'm' + map.uuid; this.mat = texCache[mk] || (texCache[mk] = new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: .82, metalness: 0, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: Person.glow, envMapIntensity: .8 })); if (!this.mat.userData.cloth) cloth(this.mat, !!KIND[kind]); Person.mats.add(this.mat);
     this.bones = BONES.map((b, i) => { const o = new THREE.Bone(); o.position.copy(REST[i]); return o; }); BONES.forEach((b, i) => { if (b[1] >= 0) this.bones[b[1]].add(this.bones[i]); });
     this.mesh = new THREE.SkinnedMesh(this.geo[1], this.mat); this.mesh.add(this.bones[0]); this.mesh.bind(new THREE.Skeleton(this.bones, INV), new THREE.Matrix4()); this.mesh.castShadow = true; this.mesh.receiveShadow = true; this.mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, .95, 0), 1.3);
     this.root = new THREE.Group(); this.root.add(this.mesh); this.root.scale.setScalar(scale * (.965 + (variant * 37 % 7) * .01));
-    this.cur = Float32Array.from(POSE.stand); this.out = new Float32Array(N); this.poseName = 'stand'; this.phase = Math.random() * 6; this.speed = 0; this.t = Math.random() * 50; this.lieAmt = 0; this.look = 0; this.lod = 1;
+    this.cur = Float32Array.from(POSE.stand); this.out = new Float32Array(N); this.poseName = 'stand'; this.phase = Math.random() * 6; this.speed = 0; this.t = Math.random() * 50; this.lieAmt = 0; this.look = 0; this.turn = 0; this.lod = 1;
   }
   bone(n) { return this.bones[ORD[n]]; }
   setPose(n) { this.poseName = POSE[n] ? n : 'stand'; }
@@ -177,7 +188,7 @@ export class Person {
     if (sp > .15) {
       const run = Math.min(1, Math.max(0, (sp - 1.9) / 1.6)); this.phase += dt * (sp < 1.9 ? 3.6 + sp * 1.55 : 6.2 + sp * 1.25); const a = this.phase, s = Math.sin(a), amp = Math.min(1, sp / 1.3);
       for (const [b, sg] of [[16, 1], [20, -1]]) { const ph = a + (sg < 0 ? Math.PI : 0), f = Math.sin(ph), kn = Math.max(0, Math.sin(ph + 1.9)); const base = n === 'hose' || n === 'kneel' || n === 'crouchWork' || n === 'nozzleHigh' ? 0 : 1; o[b] = (f * (.46 + run * .34) + run * .22 + .04) * amp; o[b + 2] = (.10 + kn * (.85 + run * .85)) * amp + run * .15; o[b + 3] = (-f * .25 + kn * .2) * amp; o[b + 1] = .035; }
-      o[0] = -.018 - run * .03 + Math.abs(Math.cos(a)) * (.022 + run * .03); o[1] += .03 + run * .14; o[2] += Math.cos(a) * .035; o[4] += s * (.10 + run * .10); o[3] += run * .06;
+      o[0] = -.018 - run * .03 + Math.abs(Math.cos(a)) * (.022 + run * .03); o[1] += .03 + run * .14; o[2] += Math.cos(a) * .035 - this.turn * .05 * (.4 + run); o[4] += s * (.10 + run * .10); o[3] += run * .06;
       if (n !== 'carry' && n !== 'hose' && n !== 'cuffed' && n !== 'scared' && n !== 'nozzleHigh') { o[8] = -s * (.42 + run * .45) * amp + .05; o[12] = s * (.42 + run * .45) * amp + .05; o[11] = .30 + run * 1.15 + Math.max(0, -s) * .25; o[15] = .30 + run * 1.15 + Math.max(0, s) * .25; o[9] = o[13] = .09 + run * .05; o[10] = run * .35; o[14] = -run * .35; }
     } else {
       const b = Math.sin(t * 1.7); o[5] += b * .012; o[3] += Math.sin(t * .6) * .012; o[7] += Math.sin(t * .37 + this.phase) * .22 + Math.sin(t * .91) * .06; o[2] += Math.sin(t * .45) * .012;
@@ -199,4 +210,4 @@ export class Person {
     const lie = n === 'lie' || n === 'stretcher' ? 1 : 0; this.lieAmt += (lie - this.lieAmt) * (1 - Math.exp(-dt * 5)); this.mesh.rotation.x = -Math.PI / 2 * this.lieAmt; this.mesh.position.set(0, .115 * this.lieAmt, .9 * this.lieAmt);
   }
 }
-Person.glow = .02; Person.mats = new Set(); Person.setGlow = v => { Person.glow = v; for (const m of Person.mats) m.emissiveIntensity = v; };
+Person.glow = .02; Person.mats = new Set(); Person.setGlow = v => { Person.glow = v; RET.value = v > .08 ? .85 : v > .03 ? .40 : .06; for (const m of Person.mats) m.emissiveIntensity = v; };
