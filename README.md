@@ -8,6 +8,8 @@ Everything in it (city, missions, people, vehicles, pictures, sounds) is origina
 
 It is a plain web page with no build step. Serve this folder and open `index.html`, for example `python3 -m http.server`.
 
+Missions open in order: the first is open from the start, and winning one opens the next. Missions already won in an older save stay open.
+
 - **Phone:** one finger moves, pinch zooms, twist turns. Tap a crew, then tap a badge.
 - **Keyboard and mouse:** WASD, Q and E, wheel, click, drag a box, right-click to order. 1 2 3 pick crews, T sends vehicles, F finds trouble, Space pauses.
 - **Controller** and **Quest VR:** see How to play in the game.
