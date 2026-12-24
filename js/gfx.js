@@ -1,0 +1,109 @@
+// Shared rendering pieces: the surface material (one material for the whole city), sky light, and mesh helpers.
+import * as THREE from 'three';
+
+export const TILE = { asphalt: [0, 5], lot: [1, 6], sidewalk: [2, 3], concrete: [3, 4], grass: [4, 4.5], brickred: [5, 2], bricktan: [6, 2], stucco: [7, 3], siding: [8, 2.4], shingle: [9, 3], gravel: [10, 3.4], membrane: [11, 7], corrugated: [12, 3], seam: [13, 2.6], planks: [14, 2], clay: [15, 2.6], paint: [16, 2], window: [17, 1], glass: [18, 3], ballast: [19, 2.6], mulch: [20, 2], rust: [21, 3], rollup: [22, 3], door: [23, 1] };
+
+const imgFrom = src => new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => no(new Error('Could not load a picture')); im.src = src; });
+export async function loadImage(url) { // read the file first, so its pixels stay usable inside any page frame
+  try { const r = await fetch(url); if (!r.ok) throw 0; const u = URL.createObjectURL(await r.blob()); try { return await imgFrom(u); } finally { setTimeout(() => URL.revokeObjectURL(u), 1000); } } catch (e) { return imgFrom(url); }
+}
+export function canvas(w, h = w) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+export function canvasTex(c, { srgb = true, repeat = false, aniso = 4 } = {}) { const t = new THREE.CanvasTexture(c); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; return t; }
+
+function sheetToArray(img, srgb, aniso) {
+  const N = 512, cols = 4, L = 24, data = new Uint8Array(N * N * 4 * L), c = canvas(N, N), x = c.getContext('2d', { willReadFrequently: true });
+  for (let l = 0; l < L; l++) {
+    x.drawImage(img, (l % cols) * N, (l / cols | 0) * N, N, N, 0, 0, N, N); const d = x.getImageData(0, 0, N, N).data;
+    for (let y = 0; y < N; y++) data.set(d.subarray(y * N * 4, (y + 1) * N * 4), (l * N + (N - 1 - y)) * N * 4);
+  }
+  const t = new THREE.DataArrayTexture(data, N, N, L); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = aniso; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t;
+}
+
+export async function loadAssets(progress = () => {}) {
+  const names = ['surf_color.jpg', 'surf_detail.jpg', 'flame.jpg', 'smoke.jpg', 'leaves.png']; let n = 0;
+  const im = await Promise.all(names.map(f => loadImage('assets/' + f).then(i => { progress(++n / names.length); return i; })));
+  const tex = (i, srgb) => { const t = new THREE.Texture(i); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.needsUpdate = true; return t; };
+  const leaves = tex(im[4], true); leaves.anisotropy = 4;
+  return { surf: sheetToArray(im[0], true, 8), detail: sheetToArray(im[1], false, 4), flame: tex(im[2], false), smoke: tex(im[3], false), leaves };
+}
+
+export function surfaceMaterial(A) {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0, roughness: 1 });
+  const blank = canvas(4); const bx = blank.getContext('2d'); bx.fillStyle = '#fff'; bx.fillRect(0, 0, 4, 4);
+  const U = m.userData.u = { uSurf: { value: A.surf }, uDetail: { value: A.detail }, uMacro: { value: canvasTex(blank) }, uMX: { value: new THREE.Vector4(0, 0, 1 / 100, 1 / 100) }, uWet: { value: 0 }, uTime: { value: 0 }, uLit: { value: 0 }, uSnow: { value: 0 } };
+  m.onBeforeCompile = s => {
+    Object.assign(s.uniforms, U);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float layer; attribute float emis; attribute vec2 suv; varying vec2 vS; varying float vL; varying float vE; varying vec3 vW; varying vec3 vWN;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvS=suv; vL=layer; vE=emis; vW=(modelMatrix*vec4(transformed,1.)).xyz; vWN=mat3(modelMatrix)*normal;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+precision highp sampler2DArray; uniform sampler2DArray uSurf; uniform sampler2DArray uDetail; uniform sampler2D uMacro; uniform vec4 uMX; uniform float uWet; uniform float uTime; uniform float uLit; uniform float uSnow;
+varying vec2 vS; varying float vL; varying float vE; varying vec3 vW; varying vec3 vWN; vec3 sD; float puddle;`)
+      .replace('#include <map_fragment>', `
+float lay=floor(vL+.5); vec4 sC=texture(uSurf,vec3(vS,lay)); sD=texture(uDetail,vec3(vS,lay)).xyz; float up=smoothstep(.55,.9,normalize(vWN).y); puddle=0.;
+vec3 big=texture(uSurf,vec3(vW.xz*.021+vW.y*.013,3.)).rgb; sC.rgb*=mix(1.,big.g/.27,.35*(lay<16.?1.:0.));
+diffuseColor.rgb*=sC.rgb;
+if(up>.01&&vW.y<1.2){ vec3 mc=texture(uMacro,(vW.xz-uMX.xy)*uMX.zw).rgb; diffuseColor.rgb*=mix(vec3(1.),mc,up); }
+if(uWet>0.){ float n=texture(uSurf,vec3(vW.xz*.045,3.)).r*2.+texture(uSurf,vec3(vW.xz*.17,3.)).r; puddle=up*uWet*smoothstep(.80,.95,n)*(lay<4.||lay==11.?1.:.15); diffuseColor.rgb*=mix(1.,.55,uWet*up*.8); diffuseColor.rgb*=1.-.35*puddle; }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+if(uSnow>0.){ float n=texture(uSurf,vec3(vW.xz*.031,3.)).g*1.6+texture(uSurf,vec3(vW.xz*.13+vW.y*.1,3.)).g*.9; float road=(lay<.5&&vW.y<.1)||(lay==3.&&vW.y<.25)?1.:0.; float s=smoothstep(.22,.60,normalize(vWN).y)*mix(smoothstep(.10,.36,n),smoothstep(.62,.95,n)*.72,road)*uSnow*(lay==14.?.55:1.); float vv=texture(uSurf,vec3(vW.xz*.4,3.)).g; diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.60,.69,.82),vec3(.76,.81,.88),smoothstep(.2,.75,n))*(.82+.6*vv),s); sD=mix(sD,vec3(.5,.5,.82),s*.8); }`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=sD.b; roughnessFactor=mix(roughnessFactor,roughnessFactor*.52,uWet*up); roughnessFactor=mix(roughnessFactor,.06,puddle);')
+      .replace('#include <normal_fragment_maps>', `
+{ vec3 q0=dFdx(-vViewPosition),q1=dFdy(-vViewPosition); vec2 s0=dFdx(vS),s1=dFdy(vS); vec3 N=normal; vec3 p1=cross(q1,N),p0=cross(N,q0); vec3 T=p1*s0.x+p0*s1.x,B=p1*s0.y+p0*s1.y; float dt=max(dot(T,T),dot(B,B)); float sc=dt==0.?0.:inversesqrt(dt);
+vec2 nm=(sD.xy*2.-1.)*(1.-puddle); if(puddle>.01){ vec2 r=vW.xz*2.5; nm+=puddle*.10*vec2(sin(r.x*3.1+uTime*5.)*sin(r.y*2.7-uTime*4.),cos(r.x*2.3-uTime*4.4)*sin(r.y*3.3+uTime*5.2)); }
+normal=normalize(T*(nm.x*sc)+B*(nm.y*sc)+N*sqrt(max(0.,1.-dot(nm,nm)))); }`)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=max(0.,vE)*mix(.0,1.,uLit)*(sC.rgb*.8+.12)*vec3(1.,.68,.34)*.85; if(vE<0.) totalEmissiveRadiance+=diffuseColor.rgb*(-vE);');
+  };
+  return m;
+}
+
+// ------------------------------------------------------------------ geometry helpers
+const _v = new THREE.Vector3(), _n = new THREE.Vector3(), _nm = new THREE.Matrix3();
+export function rbox(w, h, d, r = .06, seg = 1) { // rounded box, base at y=0
+  r = Math.min(r, w / 2, h / 2, d / 2); const s = seg * 2 + 1, g = new THREE.BoxGeometry(1, 1, 1, s, s, s); const p = g.attributes.position, n = g.attributes.normal; const H = [w / 2 - r, h / 2 - r, d / 2 - r];
+  const conv = (u, half) => { const k = Math.round((u + .5) * s); if (k <= seg) return [-half, (k / seg) - 1]; return [half, (k - seg - 1) / seg]; };
+  for (let i = 0; i < p.count; i++) { const a = [p.getX(i), p.getY(i), p.getZ(i)].map((u, k) => conv(u, H[k])); const o = a.map(q => q[1]); const f = [n.getX(i), n.getY(i), n.getZ(i)]; const m = f.findIndex(v => Math.abs(v) > .5); const dir = o.map((v, k) => k === m ? Math.sign(f[k]) : Math.tan(v * Math.PI / 4)); const l = Math.hypot(...dir) || 1; const N = dir.map(v => v / l); p.setXYZ(i, a[0][0] + N[0] * r, a[1][0] + N[1] * r + h / 2, a[2][0] + N[2] * r); n.setXYZ(i, ...N); }
+  return g;
+}
+export function cyl(r1, r2, h, seg = 14, open = false) { const g = new THREE.CylinderGeometry(r2, r1, h, seg, 1, open); g.translate(0, h / 2, 0); return g; }
+export function dome(r, seg = 14) { return new THREE.SphereGeometry(r, seg, Math.max(5, seg / 2 | 0), 0, Math.PI * 2, 0, Math.PI / 2); }
+export function tube(pts, r, seg = 5, smooth = 4) { const c = new THREE.CatmullRomCurve3(pts.map(p => p.isVector3 ? p : new THREE.Vector3(...p)), false, 'catmullrom', .35); return new THREE.TubeGeometry(c, Math.max(2, (pts.length - 1) * smooth), r, seg, false); }
+export const mat4 = (x = 0, y = 0, z = 0, ry = 0, sx = 1, sy = sx, sz = sx, rx = 0, rz = 0) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), new THREE.Vector3(sx, sy, sz));
+export const rgb = c => { const k = new THREE.Color(c); return [k.r, k.g, k.b]; };
+
+// Collects static pieces and turns them into a few big meshes, one per patch of the map.
+export class Batch {
+  constructor(cell = 60) { this.cell = cell; this.chunks = new Map(); }
+  add(g, m, o) {
+    // o: {t:'brickred', c:'#fff', e:emissive, uv:'box'|'keep', s:tile scale}
+    const [layer, tile] = TILE[o.t || 'paint'], ts = 1 / ((o.s || 1) * tile), c = o.c ? (Array.isArray(o.c) ? o.c : rgb(o.c)) : [1, 1, 1], e = o.e || 0;
+    if (!g.boundingSphere) g.computeBoundingSphere(); _v.copy(g.boundingSphere.center).applyMatrix4(m);
+    const key = Math.floor(_v.x / this.cell) + '|' + Math.floor(_v.z / this.cell) + (o.noshadow ? '|n' : ''); let k = this.chunks.get(key); if (!k) this.chunks.set(key, k = { p: [], n: [], c: [], s: [], l: [], e: [], i: [], v: 0 });
+    const P = g.attributes.position, N = g.attributes.normal, T = g.attributes.uv; _nm.getNormalMatrix(m); const flip = m.determinant() < 0;
+    for (let i = 0; i < P.count; i++) {
+      const lx = P.getX(i), ly = P.getY(i), lz = P.getZ(i), nx = N.getX(i), ny = N.getY(i), nz = N.getZ(i);
+      _v.set(lx, ly, lz).applyMatrix4(m); _n.set(nx, ny, nz).applyMatrix3(_nm).normalize(); k.p.push(_v.x, _v.y, _v.z); k.n.push(_n.x, _n.y, _n.z); k.c.push(c[0], c[1], c[2]); k.l.push(layer); k.e.push(e);
+      if (o.uv === 'keep') k.s.push(T.getX(i) * (o.us || 1), T.getY(i) * (o.vs || 1));
+      else if (o.uv === 'world') { k.s.push(_v.x * ts, -_v.z * ts); }
+      else { const ax = Math.abs(nx), ay = Math.abs(ny), az = Math.abs(nz); if (ay > ax && ay > az) k.s.push(lx * ts, -lz * ts); else if (ax > az) k.s.push(-Math.sign(nx) * lz * ts, ly * ts); else k.s.push(Math.sign(nz) * lx * ts, ly * ts); }
+    }
+    const I = g.index; const cnt = I ? I.count : P.count; for (let i = 0; i < cnt; i += 3) { const a = I ? I.getX(i) : i, b = I ? I.getX(i + 1) : i + 1, d = I ? I.getX(i + 2) : i + 2; if (flip) k.i.push(k.v + a, k.v + d, k.v + b); else k.i.push(k.v + a, k.v + b, k.v + d); }
+    k.v += P.count; return this;
+  }
+  build(material) {
+    const G = new THREE.Group(); this.tris = 0;
+    for (const [key, k] of this.chunks) {
+      const g = new THREE.BufferGeometry(); const f = (n, a, s) => g.setAttribute(n, new THREE.BufferAttribute(new Float32Array(a), s)); f('position', k.p, 3); f('normal', k.n, 3); f('suv', k.s, 2);
+      g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(k.c), 3)); f('layer', k.l, 1); f('emis', k.e, 1); g.setIndex(k.v > 65535 ? new THREE.BufferAttribute(new Uint32Array(k.i), 1) : new THREE.BufferAttribute(new Uint16Array(k.i), 1));
+      const m = new THREE.Mesh(g, material); m.receiveShadow = true; m.castShadow = !key.endsWith('|n'); m.matrixAutoUpdate = false; G.add(m); this.tris += k.i.length / 3;
+    }
+    this.chunks.clear(); return G;
+  }
+}
+
+// ------------------------------------------------------------------ sky light for reflections
+export function makeEnv(renderer, { top, horizon, ground, sun, sunDir, sunSize = .06 }) {
+  const s = new THREE.Scene(); const m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { a: { value: new THREE.Color(top) }, b: { value: new THREE.Color(horizon) }, c: { value: new THREE.Color(ground) }, d: { value: new THREE.Color(sun) }, sd: { value: sunDir.clone().normalize() }, ss: { value: sunSize } },
+    vertexShader: 'varying vec3 v; void main(){v=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: 'varying vec3 v; uniform vec3 a,b,c,d,sd; uniform float ss; void main(){vec3 n=normalize(v); vec3 k=n.y>0.?mix(b,a,pow(n.y,.55)):mix(b*.7,c,min(1.,-n.y*5.)); float w=sin(n.x*7.+n.z*3.)*sin(n.z*9.-n.x*2.)*.5+.5; k+=b*.22*w*smoothstep(.05,.4,n.y)*(1.-n.y); float s=dot(n,sd); k+=d*(smoothstep(1.-ss*.12,1.-ss*.02,s)*9.+pow(max(s,0.),24.)*.5); gl_FragColor=vec4(k,1.);}' });
+  s.add(new THREE.Mesh(new THREE.SphereGeometry(50, 32, 24), m)); const p = new THREE.PMREMGenerator(renderer); const rt = p.fromScene(s, .01, .1, 100); p.dispose(); s.children[0].geometry.dispose(); m.dispose(); rt.texture.userData = { free: () => rt.dispose() }; return rt.texture;
+}
