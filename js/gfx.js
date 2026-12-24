@@ -30,21 +30,33 @@ export async function loadAssets(progress = () => {}) {
 export function surfaceMaterial(A) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0, roughness: 1 });
   const blank = canvas(4); const bx = blank.getContext('2d'); bx.fillStyle = '#fff'; bx.fillRect(0, 0, 4, 4);
-  const U = m.userData.u = { uSurf: { value: A.surf }, uDetail: { value: A.detail }, uMacro: { value: canvasTex(blank) }, uMX: { value: new THREE.Vector4(0, 0, 1 / 100, 1 / 100) }, uWet: { value: 0 }, uTime: { value: 0 }, uLit: { value: 0 }, uSnow: { value: 0 } };
+  const U = m.userData.u = { uSurf: { value: A.surf }, uDetail: { value: A.detail }, uMacro: { value: canvasTex(blank) }, uMX: { value: new THREE.Vector4(0, 0, 1 / 100, 1 / 100) }, uWet: { value: 0 }, uTime: { value: 0 }, uLit: { value: 0 }, uSnow: { value: 0 }, uFine: { value: 1 } };
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float layer; attribute float emis; attribute vec2 suv; varying vec2 vS; varying float vL; varying float vE; varying vec3 vW; varying vec3 vWN;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvS=suv; vL=layer; vE=emis; vW=(modelMatrix*vec4(transformed,1.)).xyz; vWN=mat3(modelMatrix)*normal;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-precision highp sampler2DArray; uniform sampler2DArray uSurf; uniform sampler2DArray uDetail; uniform sampler2D uMacro; uniform vec4 uMX; uniform float uWet; uniform float uTime; uniform float uLit; uniform float uSnow;
-varying vec2 vS; varying float vL; varying float vE; varying vec3 vW; varying vec3 vWN; vec3 sD; float puddle;`)
+precision highp sampler2DArray; uniform sampler2DArray uSurf; uniform sampler2DArray uDetail; uniform sampler2D uMacro; uniform vec4 uMX; uniform float uWet; uniform float uTime; uniform float uLit; uniform float uSnow; uniform float uFine;
+varying vec2 vS; varying float vL; varying float vE; varying vec3 vW; varying vec3 vWN; vec3 sD; float puddle;
+float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
+float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1.,0.)),f.x),mix(h21(i+vec2(0.,1.)),h21(i+1.),f.x),f.y); }
+void groundDetail(float lay,vec2 p,inout vec3 c,inout vec3 d){ // years of wear, worked out from the place on the map, so nothing repeats
+  if(lay<1.5){ float px=length(fwidth(p)); float a=vn(p*.09)*.6+vn(p*.31+7.)*.4; c*=.80+.42*a;
+    vec2 cs=vec2(15.,11.),id=floor(p/cs); float r=h21(id+3.7); if(r<.42){ vec2 q=p-(id+vec2(.3+.4*h21(id+1.3),.3+.4*h21(id+8.1)))*cs; vec2 hs=vec2(.7+2.2*h21(id+2.9),.5+1.1*h21(id+5.5)); vec2 e=abs(q)-hs+.12; float sd=length(max(e,0.))+min(max(e.x,e.y),0.)-.12+(vn(p*3.)-.5)*.05; float in1=1.-smoothstep(-px,px,sd); c=mix(c,c*(r<.24?.60:1.26),in1*.85); float rim=1.-smoothstep(.03,.05+px,abs(sd)); c*=1.-.5*rim; d.b=mix(d.b,.62,rim*.7); }
+    vec2 w=p+vec2(vn(p*.35),vn(p*.35+19.))*3.2; float l=abs(vn(w*.085+3.)-.5)/.085; float seal=(1.-smoothstep(.05,.09+px,l*.9))*smoothstep(.45,.62,vn(p*.06+31.)); c*=1.-.58*seal; d.b=mix(d.b,.45,seal*.8);
+    vec2 oi=floor(p/3.1); float o=h21(oi+61.); if(o<.30){ vec2 q=p-(oi+.25+.5*vec2(h21(oi+.7),h21(oi+9.2)))*3.1; float rr=.10+.42*h21(oi+4.4); float k=1.-smoothstep(rr*.35,rr,length(q)+(vn(p*5.)-.5)*.22); c*=1.-.45*k; d.b=mix(d.b,.5,k*.6); } }
+  else if(lay<2.5){ vec2 id=floor(vS*2.); c*=.86+.22*h21(id+.5); c*=mix(vec3(1.),vec3(1.05,1.,.93),h21(id+7.)); c*=.88+.2*vn(p*.23); vec2 g=floor(p/.9); float o=h21(g+17.); if(o<.22){ float k=1.-smoothstep(.02,.055,length(p-(g+.2+.6*vec2(h21(g+1.),h21(g+2.)))*.9)); c*=1.-.45*k; } }
+  else if(lay==4.){ float a=vn(p*.07)*.65+vn(p*.22+5.)*.35,b=vn(p*.9+2.)*.6+vn(p*2.7)*.4; c*=mix(vec3(.66,.78,.62),vec3(1.30,1.16,.88),smoothstep(.25,.78,a)); c*=.72+.56*b; float bare=smoothstep(.70,.86,vn(p*.16+40.)*.75+b*.25); c=mix(c,vec3(.16,.115,.07)*(.7+.6*b),bare*.6); }
+  else if(lay==20.||lay==10.){ c*=.78+.44*vn(p*.4); } }`)
       .replace('#include <map_fragment>', `
 float lay=floor(vL+.5); vec4 sC=texture(uSurf,vec3(vS,lay)); sD=texture(uDetail,vec3(vS,lay)).xyz; float up=smoothstep(.55,.9,normalize(vWN).y); puddle=0.;
 vec3 big=texture(uSurf,vec3(vW.xz*.021+vW.y*.013,3.)).rgb; sC.rgb*=mix(1.,big.g/.27,.35*(lay<16.?1.:0.));
+if(uFine>.5&&up>.5&&(lay<4.5||lay==10.||lay==20.)) groundDetail(lay,vW.xz,sC.rgb,sD);
 diffuseColor.rgb*=sC.rgb;
 if(up>.01&&vW.y<1.2){ vec3 mc=texture(uMacro,(vW.xz-uMX.xy)*uMX.zw).rgb; diffuseColor.rgb*=mix(vec3(1.),mc,up); }
 if(uWet>0.){ float n=texture(uSurf,vec3(vW.xz*.045,3.)).r*2.+texture(uSurf,vec3(vW.xz*.17,3.)).r; puddle=up*uWet*smoothstep(.80,.95,n)*(lay<4.||lay==11.?1.:.15); diffuseColor.rgb*=mix(1.,.55,uWet*up*.8); diffuseColor.rgb*=1.-.35*puddle; }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
+if(lay==3.&&vColor.r>1.3&&up>.5){ vec2 p=vW.xz; float wr=smoothstep(.50,.80,vn(p*1.3)*.5+vn(p*7.)*.32+vn(p*23.)*.18); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.055),wr*.8); }
 if(uSnow>0.){ float n=texture(uSurf,vec3(vW.xz*.031,3.)).g*1.6+texture(uSurf,vec3(vW.xz*.13+vW.y*.1,3.)).g*.9; float road=(lay<.5&&vW.y<.1)||(lay==3.&&vW.y<.25)?1.:0.; float s=smoothstep(.22,.60,normalize(vWN).y)*mix(smoothstep(.10,.36,n),smoothstep(.62,.95,n)*.72,road)*uSnow*(lay==14.?.55:1.); float vv=texture(uSurf,vec3(vW.xz*.4,3.)).g; diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.60,.69,.82),vec3(.76,.81,.88),smoothstep(.2,.75,n))*(.82+.6*vv),s); sD=mix(sD,vec3(.5,.5,.82),s*.8); }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=sD.b; roughnessFactor=mix(roughnessFactor,roughnessFactor*.52,uWet*up); roughnessFactor=mix(roughnessFactor,.06,puddle);')
       .replace('#include <normal_fragment_maps>', `
