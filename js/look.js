@@ -7,6 +7,8 @@ export const LK = {
   lkA: F(0, 0, 0, 0), // rim light: strength, tightness; skin and leaf glow; shadow softness level
   lkRim: F(1, 1, 1, 0), // colour of the rim light (the sky at the horizon)
   lkSh: F(0, 0, .0004, 0), // soft shadows: taps on or off, how fast an edge softens with distance from what casts it, sharpest edge
+  lkF: F(0, 6, .8, 0), // mist: thickness, how high it lies, how patchy, samples along the line of sight
+  lkFc: F(.7, .75, .8, 0), lkFs: F(1, .9, .7, 0), lkSd: F(0, 1, 0, 0), lkT: F(0, 0, 0, 0), // its colour, the colour where the sun shines through, the way to the sun, time and wind
 };
 const DECL = 'uniform vec4 lkA; uniform vec4 lkRim;\n';
 for (const k of ['basic', 'lambert', 'phong', 'standard', 'toon', 'physical']) if (THREE.ShaderLib[k]) for (const [n, v] of Object.entries(LK)) THREE.ShaderLib[k].uniforms[n] = { value: v };
@@ -39,6 +41,16 @@ reflectedLight.directDiffuse+=lc*vec3(.42,.62,.95)*max(0.,(nl+.8)/1.8-max(nl,0.)
 }
 #endif
 `;
+// Mist that lies on the ground: how much of it the line of sight passes through, in drifting banks, brighter towards the sun
+SC.fog_pars_vertex = SC.fog_pars_vertex.replace('#ifdef USE_FOG', '#ifdef USE_FOG\nvarying vec3 vLkW;'); SC.fog_vertex = SC.fog_vertex.replace('#ifdef USE_FOG', '#ifdef USE_FOG\nvLkW=inverse(mat3(viewMatrix))*mvPosition.xyz+cameraPosition;');
+const N3 = 'float lkH(vec3 p){ p=fract(p*vec3(.1031,.1030,.0973)); p+=dot(p,p.yxz+33.33); return fract((p.x+p.y)*p.z); } float lkN(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(mix(lkH(i),lkH(i+vec3(1,0,0)),f.x),mix(lkH(i+vec3(0,1,0)),lkH(i+vec3(1,1,0)),f.x),f.y),mix(mix(lkH(i+vec3(0,0,1)),lkH(i+vec3(1,0,1)),f.x),mix(lkH(i+vec3(0,1,1)),lkH(i+vec3(1,1,1)),f.x),f.y),f.z); }\n';
+SC.fog_pars_fragment = SC.fog_pars_fragment.replace('#ifdef USE_FOG', '#ifdef USE_FOG\nvarying vec3 vLkW; uniform vec4 lkF,lkFc,lkFs,lkSd,lkT;\n' + N3);
+SC.fog_fragment = SC.fog_fragment.replace(/#endif\s*$/, `
+if(lkF.x>0.){ vec3 d=vLkW-cameraPosition; float L=max(.01,length(d)); d/=L; float t0=d.y<0.?max(0.,(lkF.y-cameraPosition.y)/d.y):0.,sg=max(0.,L-t0); if(vLkW.y<lkF.y&&sg>0.){ float tau=lkF.x*sg*.5*clamp((lkF.y-vLkW.y)/lkF.y,0.,1.15);
+if(lkF.w>.5){ float n=0.,k=0.; for(int i=0;i<3;i++){ if(float(i)>=lkF.w) break; vec3 q=cameraPosition+d*(t0+sg*(float(i)+.6)/lkF.w); q.xz-=lkT.yz*lkT.x; n+=lkN(q*vec3(.085,.22,.085))*.68+lkN(q*vec3(.23,.5,.23)+7.)*.32; k++; } n/=k; tau*=mix(1.,smoothstep(.30,.72,n)*2.3,lkF.z); }
+float ph=pow(clamp(dot(d,lkSd.xyz)*.5+.5,0.,1.),5.); gl_FragColor.rgb=mix(gl_FragColor.rgb,lkFc.rgb+lkFs.rgb*ph*lkFs.a,1.-exp(-tau)); } }
+#endif
+`);
 // Fresnel rim: edges that turn away from you pick up the sky behind them, stronger on the side the sun is on
 SC.opaque_fragment = `#ifdef STANDARD
 { vec3 lkV=normalize(vViewPosition); float lkF=pow(1.-clamp(dot(normal,lkV),0.,1.),lkA.y); vec3 lkU=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz); float lkS=.35+.65*clamp(dot(normal,lkU)*.5+.5,0.,1.);
@@ -55,7 +67,8 @@ const tri = () => { const g = new THREE.BufferGeometry(); g.setAttribute('positi
 export class Look {
   constructor(R, scene, mat) { this.R = R; this.scene = scene; this.mat = mat; this.lvl = 0; this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.sz = new THREE.Vector2(); this.tri = tri(); this.off = new THREE.Scene(); this.quad = new THREE.Mesh(this.tri, null); this.quad.frustumCulled = false; this.off.add(this.quad); }
   level(l) { this.lvl = l; LK.lkA[1] = l ? 3.2 : 4; LK.lkSh[0] = [0, 9, 16][l]; LK.lkA[2] = l ? 1 : 0; } // 0 fast, 1 phone, 2 full
-  env(L) { const c = new THREE.Color(L.horizon), n = L.night || 0; LK.lkRim.set([c.r, c.g, c.b]); LK.lkA[0] = (n > .8 ? 1.5 : n > .2 ? .9 : .55) * (this.lvl ? 1 : .6); }
+  env(L) { const c = new THREE.Color(L.horizon), n = L.night || 0; LK.lkRim.set([c.r, c.g, c.b]); { const f = L.fog ? Math.min(1, 116 / L.fog[1]) ** 2.2 : 0, mist = L.mist ?? Math.max(f * .070, n > .8 ? .034 : n > .2 ? .020 : .005) * (L.rain ? 1.7 : 1), b = new THREE.Color(L.bg || L.horizon).lerp(new THREE.Color(L.horizon), .5).getHSL({}, THREE.SRGBColorSpace), q = new THREE.Color().setHSL(b.h, b.s * .8, Math.min(.86, b.l * (n > .8 ? 1.15 : 1.06)), THREE.SRGBColorSpace), g = q.getRGB({}, THREE.SRGBColorSpace), u = new THREE.Color(L.sun).getRGB({}, THREE.SRGBColorSpace); this.mist = mist; LK.lkF[0] = mist; LK.lkF[1] = L.fog && L.fog[1] < 140 ? 8.5 : 6; LK.lkFc.set([g.r, g.g, g.b]); LK.lkFs.set([u.r, u.g, u.b, n > .8 ? .12 : .30]); LK.lkSd.set(L.sunDir ? L.sunDir.toArray() : [0, 1, 0]); }
+    LK.lkA[0] = (n > .8 ? 1.5 : n > .2 ? .9 : .55) * (this.lvl ? 1 : .6); }
   ao(cam) { // depth of the solid things only, at half size, then how closed-in each spot is; laid over the solid picture before smoke and light are drawn
     if (!this.aoOK) {
       const o = { depthBuffer: true, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }; this.dRT = new THREE.WebGLRenderTarget(4, 4, o); this.dRT.depthTexture = new THREE.DepthTexture(4, 4); this.dRT.depthTexture.type = THREE.UnsignedIntType; this.aRT = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false });
@@ -70,10 +83,28 @@ float R=2.4,r=R/(-P.z)/pj.y*.5; float g=fract(52.9829189*fract(dot(gl_FragCoord.
     const U = this.aU, e = cam.projectionMatrix.elements; U.px.value.set(1 / w, 1 / h); U.nf.value.set(cam.near, cam.far); U.pj.value.set(1 / e[0], 1 / e[5]); this.aoQ.visible = false; const bg = this.scene.background; this.scene.background = null; this.scene.overrideMaterial = this.dM; const mask = cam.layers.mask, sh = R.shadowMap.needsUpdate; R.shadowMap.needsUpdate = false; cam.layers.set(3); R.setRenderTarget(this.dRT); R.clear(); R.render(this.scene, cam); cam.layers.mask = mask; R.shadowMap.needsUpdate = sh; this.scene.overrideMaterial = null; this.scene.background = bg;
     this.quad.material = this.aoM; R.setRenderTarget(this.aRT); R.render(this.off, this.cam); R.setRenderTarget(null); this.aoQ.visible = true;
   }
+  time(dt, w) { LK.lkT[0] = 1; LK.lkT[1] = (LK.lkT[1] + dt * (.5 + (w ? w[0] : 0) * .5)) % 4000; LK.lkT[2] = (LK.lkT[2] + dt * (.15 + (w ? w[1] : 0) * .5)) % 4000; }
   sun(half, size, xr) { LK.lkSh[1] = 320 * .008 / (2 * half); LK.lkSh[2] = 1.15 / size; LK.lkSh[0] = xr ? 0 : [0, 9, 16][this.lvl]; }
+  shafts(sim, focus) { // cones of light under street lamps and ahead of headlamps, where there is mist or dark for them to show in
+    const S = this.sh || (this.sh = new Shafts(this.scene)); S.n = 0; const k = this.lvl && sim.night ? Math.min(1, .35 + this.mist * 9) : 0; if (k) { const far = this.lvl === 2 ? 75 : 42; for (const l of sim.c.lamps) if (Math.abs(l[0] - focus.x) + Math.abs(l[2] - focus.z) < far) S.add(l[0], l[1] - .05, l[2], 0, -1, 0, l[1] - .1, 3.1, 1, .80, .52, .60 * k);
+      for (const v of sim.veh) { if (v.state === 'away' || v.hold || v.craft || Math.abs(v.x - focus.x) + Math.abs(v.z - focus.z) > far) continue; const s = Math.sin(v.yaw), c = Math.cos(v.yaw); for (const [x, y, z] of v.m.s.head) S.add(v.x + x * c + (z + .1) * s, v.y + y, v.z - x * s + (z + .1) * c, s, -.075, c, 11, 1.5, 1, .95, .82, .36 * k); }
+      for (const t of sim.traffic) { if (t.v < -1 || Math.abs(t.x - focus.x) + Math.abs(t.z - focus.z) > far) continue; const s = t.l.dx, c = t.l.dz; for (const [x, y, z] of t.m.s.head) S.add(t.x + x * c + (z + .1) * s, sim.h(t.x, t.z) + y, t.z - x * s + (z + .1) * c, s, -.075, c, 9, 1.3, 1, .95, .82, .28 * k); } }
+    S.end(LK.lkT);
+  }
   draw(cam, xr) { // everything that has to happen before the main picture, then the picture
-    const full = this.lvl === 2 && !xr; if (full) { this.solids(); this.ao(cam); } else if (this.aoQ) this.aoQ.visible = false;
+    const full = this.lvl === 2 && !xr; LK.lkF[3] = xr ? 0 : [0, 1, 3][this.lvl]; if (this.sh && xr) this.sh.mesh.visible = false; if (full) { this.solids(); this.ao(cam); } else if (this.aoQ) this.aoQ.visible = false;
     this.R.render(this.scene, cam);
   }
   solids() { if (this.sn = ((this.sn || 0) + 1) % 8) { if (this.kids === this.scene.children.length) return; } this.kids = this.scene.children.length; this.scene.traverse(o => { if (o.isMesh && !o.userData.lk) { o.userData.lk = 1; const m = o.material; if (o !== this.aoQ && m && m.isMeshStandardMaterial && !m.transparent && !m.alphaTest) o.layers.enable(3); } }); }
+}
+
+class Shafts { // see-through cones, faded at the rim and with distance, with mist drifting through them
+  constructor(scene, max = 110) {
+    const c = new THREE.CylinderGeometry(.05, 1, 1, 18, 5, true).translate(0, -.5, 0), g = this.g = new THREE.InstancedBufferGeometry(); g.index = c.index; g.attributes.position = c.attributes.position; g.attributes.normal = c.attributes.normal; this.a = {}; for (const k of ['iA', 'iB', 'iC']) { const a = this.a[k] = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); } this.max = max; this.n = 0;
+    const m = this.m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneMinusDstColorFactor, blendDst: THREE.OneFactor, uniforms: { lkT: { value: LK.lkT } }, vertexShader: `attribute vec4 iA,iB,iC; varying vec3 vN,vP,vV; varying vec4 vC; varying float vK; void main(){ vec3 d=normalize(iB.xyz),x=normalize(cross(d,abs(d.y)>.9?vec3(1.,0.,0.):vec3(0.,1.,0.))),z=cross(x,d); vec3 q=position; vec3 p=iA.xyz-d*q.y*iA.w+(x*q.x+z*q.z)*iB.w; vN=normalize(x*normal.x+z*normal.z); vP=p; vV=cameraPosition-p; vC=iC; vK=-q.y; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
+      fragmentShader: N3 + `uniform vec4 lkT; varying vec3 vN,vP,vV; varying vec4 vC; varying float vK; void main(){ float e=pow(abs(dot(normalize(vN),normalize(vV))),1.7); vec3 q=vP; q.xz-=lkT.yz*lkT.x; float n=.55+.9*lkN(q*vec3(.55,.8,.55)); float a=e*pow(1.-vK,1.25)*smoothstep(0.,.03,vK)*n*vC.a; gl_FragColor=vec4(vC.rgb*a,1.); }` });
+    this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 20; scene.add(this.mesh);
+  }
+  add(x, y, z, dx, dy, dz, len, r, cr, cg, cb, k) { if (this.n >= this.max) return; const i = this.n++; this.a.iA.setXYZW(i, x, y, z, len); this.a.iB.setXYZW(i, dx, dy, dz, r); this.a.iC.setXYZW(i, cr, cg, cb, k); }
+  end() { this.g.instanceCount = this.n; this.mesh.visible = this.n > 0; for (const a of Object.values(this.a)) { a.clearUpdateRanges(); a.addUpdateRange(0, this.n * 4); a.needsUpdate = true; } }
 }
