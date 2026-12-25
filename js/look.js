@@ -36,7 +36,7 @@ float sk=smoothstep(1.06,1.22,diffuseColor.r/max(.01,diffuseColor.g))*smoothstep
 #elif defined( LK_LEAF )
 reflectedLight.directDiffuse+=lc*vec3(1.35,1.25,.42)*(max(0.,-nl)*.62+bk*.75);
 #else
-reflectedLight.directDiffuse+=lc*vec3(.42,.62,.95)*max(0.,(nl+.8)/1.8-max(nl,0.))*lkSnow*smoothstep(.45,.6,diffuseColor.b);
+reflectedLight.directDiffuse+=lc*vec3(.16,.26,.42)*max(0.,(nl+.6)/1.6-max(nl,0.))*lkSnow*smoothstep(.45,.6,diffuseColor.b);
 #endif
 }
 #endif
@@ -93,7 +93,7 @@ float R=2.4,r=R/(-P.z)/pj.y*.5; float g=fract(52.9829189*fract(dot(gl_FragCoord.
     S.end(LK.lkT);
   }
   mirror(cam, map) { // the scene from under the water line, drawn small and kept to be looked up by puddles, wet road and water. Phones get only what shines: flames, smoke, lights and vehicles, every other picture
-    const W = this.mat.userData.u, wet = W.uWet.value > .3, y = wet && !(map && map.flood) ? .02 : map && map.waterY, on = this.lvl > 0 && y !== undefined && cam.position.y > y + 1; const K = on ? (this.night > .8 ? 1.5 : this.night > .2 ? 1.25 : .9) * (this.lvl === 2 || wet ? 1 : .6) : 0; W.uMirK.value = K; if (!on) return; const full = this.lvl === 2; this.mf = ((this.mf || 0) + 1) % 2; if (!full && this.mf && this.mT) return;
+    const W = this.mat.userData.u, wet = W.uWet.value > .3, y = wet && !(map && map.flood) ? .02 : map && map.waterY, on = this.lvl > 0 && y !== undefined && cam.position.y > y + 1; const K = on ? (this.night > .8 ? 1.5 : this.night > .2 ? 1.25 : .9) * (wet ? 1 : this.lvl === 2 ? .85 : .6) : 0; W.uMirK.value = K; if (!on) return; const full = this.lvl === 2; this.mf = ((this.mf || 0) + 1) % 2; if (!full && this.mf && this.mT) return;
     const R = this.R, V = this.vc || (this.vc = new THREE.PerspectiveCamera()), q = full ? .5 : .25, d = new THREE.Vector3(), u = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.getWorldQuaternion(new THREE.Quaternion())); cam.getWorldDirection(d); const p = cam.getWorldPosition(V.position); d.y *= -1; u.y *= -1; p.y = 2 * y - p.y; V.up.copy(u); V.lookAt(d.add(p)); V.near = cam.near; V.far = cam.far; V.updateMatrixWorld(); V.matrixWorldInverse.copy(V.matrixWorld).invert(); V.projectionMatrix.copy(cam.projectionMatrix);
     W.uMirM.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(V.projectionMatrix).multiply(V.matrixWorldInverse);
     const pl = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(y + .03)).applyMatrix4(V.matrixWorldInverse), c = new THREE.Vector4(pl.normal.x, pl.normal.y, pl.normal.z, pl.constant), e = V.projectionMatrix.elements, Q = new THREE.Vector4((Math.sign(c.x) + e[8]) / e[0], (Math.sign(c.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]); c.multiplyScalar(2 / c.dot(Q)); e[2] = c.x; e[6] = c.y; e[10] = c.z + 1; e[14] = c.w; V.projectionMatrixInverse.copy(V.projectionMatrix).invert(); // cut away everything below the water
