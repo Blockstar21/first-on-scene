@@ -30,18 +30,21 @@ export async function loadAssets(progress = () => {}) {
 export function surfaceMaterial(A) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0, roughness: 1 }); m.defines.LK_SURF = '';
   const blank = canvas(4); const bx = blank.getContext('2d'); bx.fillStyle = '#fff'; bx.fillRect(0, 0, 4, 4);
-  const U = m.userData.u = { uCutId: { value: new THREE.Vector4(-9, -9, -9, -9) }, uCutY: { value: new THREE.Vector4() }, uEye: { value: new THREE.Vector4() }, uEyeH: { value: 0 }, uSurf: { value: A.surf }, uDetail: { value: A.detail }, uMacro: { value: canvasTex(blank) }, uMX: { value: new THREE.Vector4(0, 0, 1 / 100, 1 / 100) }, uWet: { value: 0 }, uTime: { value: 0 }, uLit: { value: 0 }, uSnow: { value: 0 }, uFine: { value: 1 } };
+  const U = m.userData.u = { uCutId: { value: new THREE.Vector4(-9, -9, -9, -9) }, uCutY: { value: new THREE.Vector4() }, uEye: { value: new THREE.Vector4() }, uEyeH: { value: 0 }, uSurf: { value: A.surf }, uDetail: { value: A.detail }, uMacro: { value: canvasTex(blank) }, uMX: { value: new THREE.Vector4(0, 0, 1 / 100, 1 / 100) }, uWet: { value: 0 }, uTime: { value: 0 }, uLit: { value: 0 }, uSnow: { value: 0 }, uFine: { value: 1 }, uMirT: { value: canvasTex(blank) }, uMirM: { value: new THREE.Matrix4() }, uMirK: { value: 0 }, uSeaY: { value: -99 }, uSunC: { value: new THREE.Color(0) } };
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float layer; attribute float emis; attribute float bid; uniform vec4 uCutId; uniform vec4 uCutY; uniform vec4 uEye; uniform float uEyeH; attribute vec2 suv; varying vec2 vS; varying float vL; varying float vE; varying vec3 vW; varying vec3 vWN; float inWay(vec3 b){ vec2 A=uEye.xy,F=uEye.zw,d=F-A; float L=max(.01,length(d)); vec2 u=d/L,q=b.xz-A; float f=dot(q,u),lat=abs(q.x*u.y-q.y*u.x),hy=uEyeH*(1.-f/L); return uEyeH>0.?smoothstep(4.4,2.6,lat)*smoothstep(2.5,5.,L-f)*smoothstep(-5.,-2.,f)*smoothstep(12.,8.5,hy):0.; }')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvS=suv; vL=layer; vE=emis; vW=(modelMatrix*vec4(transformed,1.)).xyz; vWN=mat3(modelMatrix)*normal; if(bid>.5) transformed.y-=dot(step(abs(uCutId-bid),vec4(.5)),uCutY);\n#ifdef USE_INSTANCING\ntransformed.y-=10.*inWay(instanceMatrix[3].xyz);\n#endif');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
 precision highp sampler2DArray; uniform sampler2DArray uSurf; uniform sampler2DArray uDetail; uniform sampler2D uMacro; uniform vec4 uMX; uniform float uWet; uniform float uTime; uniform float uLit; uniform float uSnow; uniform float uFine;
+uniform sampler2D uMirT; uniform mat4 uMirM; uniform float uMirK,uSeaY; uniform vec3 uSunC;
 varying vec2 vS; varying float vL; varying float vE; varying vec3 vW; varying vec3 vWN; vec3 sD; float puddle; float hP;
 #define lkSnow uSnow
 
 float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
 float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1.,0.)),f.x),mix(h21(i+vec2(0.,1.)),h21(i+1.),f.x),f.y); }
+float wy(vec2 p,float t){ vec2 i=floor(p),f=fract(p); float d=1.5; for(int y=-1;y<2;y++) for(int x=-1;x<2;x++){ vec2 g=vec2(x,y),o=vec2(vn((i+g)*7.31+3.),vn((i+g)*5.17+31.)); o=.5+.42*sin(t+6.2831*o*2.); d=min(d,length(g+o-f)); } return d; } 
+float cst(vec2 p,float t){ p+=.22*vec2(sin(p.y*2.1+t*.9),cos(p.x*1.9-t*.8)); float a=wy(p*.9,t*1.1),b=wy(p*1.45+7.,t*1.4); return pow(a,3.2)*.75+pow(min(a,b*1.25),3.)*1.6; }
 vec3 room; float isRoom;
 vec3 roomLook(vec3 P,vec3 N,float sd){ // a real room behind the pane: follow the line of sight in through the glass to whatever it meets
   vec3 dx=dFdx(P),dy=dFdy(P); vec2 a=dFdx(vS),b=dFdy(vS); float det=a.x*b.y-a.y*b.x; if(abs(det)<1e-14) return vec3(.05); vec3 T=(dx*b.y-dy*a.y)/det,B=(dy*a.x-dx*b.x)/det; float W=length(T),H=length(B); T/=W; B/=H;
@@ -93,6 +96,10 @@ if(uSnow>0.){ float n=texture(uSurf,vec3(vW.xz*.031,3.)).g*1.6+texture(uSurf,vec
 vec2 nm=(sD.xy*2.-1.)*(1.-puddle)*(1.-.5*min(1.,uWet)*up); if(puddle>.01){ vec2 r=vW.xz*2.5; nm+=puddle*.10*vec2(sin(r.x*3.1+uTime*5.)*sin(r.y*2.7-uTime*4.),cos(r.x*2.3-uTime*4.4)*sin(r.y*3.3+uTime*5.2)); }
 normal=normalize(T*(nm.x*sc)+B*(nm.y*sc)+N*sqrt(max(0.,1.-dot(nm,nm)))); if(uFine>.5){ float hx=dFdx(hP),hy=dFdy(hP),px=length(q0)+length(q1); vec3 r1=cross(q1,N),r2=cross(N,q0); float dd=dot(q0,r1); normal=normalize(abs(dd)*normal-sign(dd)*(hx*r1+hy*r2)*.022*smoothstep(.09,.02,px)*(1.-puddle)); } }`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=mix(max(0.,vE)*mix(.0,1.,uLit)*(sC.rgb*.8+.12)*vec3(1.,.68,.34)*.85,room*mix(vec3(.10),vE>0.?vec3(1.,.80,.56)*min(1.,vE)*.95:vec3(.012,.014,.02),uLit),isRoom); if(vE<0.) totalEmissiveRadiance+=diffuseColor.rgb*(-vE);');
+    s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `
+if(uMirK>0.&&up>.8&&vW.y<.4&&uWet>0.){ vec4 mq=uMirM*vec4(vW,1.); vec2 mu=mq.xy/mq.w; vec3 wn=normalize((vec4(normal,0.)*viewMatrix).xyz); mu+=wn.xz*vec2(.030,.045); vec3 mc=vec3(0.); float mr=(1.-puddle)*.045,mj=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); for(int i=0;i<8;i++){ vec3 q=texture(uMirT,mu+vec2(0.,(float(i)+mj*.6-3.8)*mr*.6)).rgb; mc+=q*q; } float nv=clamp(dot(normal,normalize(vViewPosition)),0.,1.); outgoingLight+=mc*.125*uMirK*uWet*(.55+.75*puddle)*(.55+2.2*pow(1.-nv,3.)); }
+if(vW.y<uSeaY+4.5&&vW.y>uSeaY-.3&&uFine>.3){ float cf=exp(-max(0.,vW.y-uSeaY)*.55)*(1.-.75*up); vec2 cp=vec2(vW.x+vW.z*.6,vW.y*1.25+vW.z*.35)*.95; outgoingLight+=diffuseColor.rgb*uSunC*cst(cp,uTime)*cf; }
+#include <opaque_fragment>`);
   };
   return m;
 }
