@@ -21,7 +21,7 @@ export function setup(W = 844, H = 390, html = fs.readFileSync(ROOT + '/index.ht
   w.HTMLCanvasElement.prototype.getContext = function (t, a) {
     if (t === '2d') { if (!this._n) { this._n = nc.createCanvas(this.width || 300, this.height || 150); } if (this._n.width !== this.width) this._n.width = this.width; if (this._n.height !== this.height) this._n.height = this.height; return this._n.getContext('2d'); }
     if (t !== 'webgl2') return null; if (this._gl) return this._gl;
-    const gl = createGL(Math.round(W * dpr), Math.round(H * dpr), { antialias: true, alpha: false, stencil: false, depth: true, preserveDrawingBuffer: true }, { contextType: 'webgl2' }); if (!gl) throw new Error('no webgl2');
+    const gl = createGL(Math.round(W * dpr), Math.round(H * dpr), { antialias: true, alpha: true, stencil: false, depth: true, preserveDrawingBuffer: true }, { contextType: 'webgl2' }); if (!gl) throw new Error('no webgl2');
     const px = s => { if (s instanceof Im) s = s.im; if (s instanceof nc.Image) { const c = nc.createCanvas(s.width, s.height); c.getContext('2d').drawImage(s, 0, 0); s = c; } const im = s.getContext('2d').getImageData(0, 0, s.width, s.height); return { width: im.width, height: im.height, data: new Uint8Array(im.data.buffer, im.data.byteOffset, im.data.byteLength) }; };
     const isSrc = s => s && typeof s === 'object' && !ArrayBuffer.isView(s); const T2 = gl.texImage2D.bind(gl), S2 = gl.texSubImage2D.bind(gl);
     gl.texImage2D = (...a) => { if (a.length === 6 && isSrc(a[5])) { const p = px(a[5]); return T2(a[0], a[1], a[2], p.width, p.height, 0, a[3], a[4], p.data); } return T2(...a); };
