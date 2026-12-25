@@ -194,7 +194,7 @@ const INV = BONES.map(b => new THREE.Matrix4().makeTranslation(-b[2][0], -b[2][1
 
 const RET = { value: 0 };
 function cloth(m, crew) { // creases that catch the light, and reflective stripes that flare when lamps are on them
-  m.userData.cloth = 1; m.onBeforeCompile = s => { s.uniforms.uRet = crew ? RET : { value: 0 }; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRp=position;');
+  m.userData.cloth = 1; m.defines.LK_SKIN = ''; m.onBeforeCompile = s => { s.uniforms.uRet = crew ? RET : { value: 0 }; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRp=position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
 varying vec3 vRp; uniform float uRet; float hh(vec3 p){ p=fract(p*vec3(.1031,.1030,.0973)); p+=dot(p,p.yxz+33.33); return fract((p.x+p.y)*p.z); } float n3(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(mix(hh(i),hh(i+vec3(1,0,0)),f.x),mix(hh(i+vec3(0,1,0)),hh(i+vec3(1,1,0)),f.x),f.y),mix(mix(hh(i+vec3(0,0,1)),hh(i+vec3(1,0,1)),f.x),mix(hh(i+vec3(0,1,1)),hh(i+vec3(1,1,1)),f.x),f.y),f.z); }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>

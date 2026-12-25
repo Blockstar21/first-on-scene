@@ -28,7 +28,7 @@ export async function loadAssets(progress = () => {}) {
 }
 
 export function surfaceMaterial(A) {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0, roughness: 1 });
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0, roughness: 1 }); m.defines.LK_SURF = '';
   const blank = canvas(4); const bx = blank.getContext('2d'); bx.fillStyle = '#fff'; bx.fillRect(0, 0, 4, 4);
   const U = m.userData.u = { uCutId: { value: new THREE.Vector4(-9, -9, -9, -9) }, uCutY: { value: new THREE.Vector4() }, uEye: { value: new THREE.Vector4() }, uEyeH: { value: 0 }, uSurf: { value: A.surf }, uDetail: { value: A.detail }, uMacro: { value: canvasTex(blank) }, uMX: { value: new THREE.Vector4(0, 0, 1 / 100, 1 / 100) }, uWet: { value: 0 }, uTime: { value: 0 }, uLit: { value: 0 }, uSnow: { value: 0 }, uFine: { value: 1 } };
   m.onBeforeCompile = s => {
@@ -38,6 +38,8 @@ export function surfaceMaterial(A) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
 precision highp sampler2DArray; uniform sampler2DArray uSurf; uniform sampler2DArray uDetail; uniform sampler2D uMacro; uniform vec4 uMX; uniform float uWet; uniform float uTime; uniform float uLit; uniform float uSnow; uniform float uFine;
 varying vec2 vS; varying float vL; varying float vE; varying vec3 vW; varying vec3 vWN; vec3 sD; float puddle; float hP;
+#define lkSnow uSnow
+
 float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
 float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1.,0.)),f.x),mix(h21(i+vec2(0.,1.)),h21(i+1.),f.x),f.y); }
 vec3 room; float isRoom;
